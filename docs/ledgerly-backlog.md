@@ -51,6 +51,7 @@ When an item is promoted or dropped, mark it Done/Dropped here with a pointer, d
 | B-7 | No backfill path — the 153 already-imported transactions can never be categorized | Slice 5 live test | correctness / UX | ✅ | **Built in Slice 6** (2026-08-07) — `POST /transactions/recategorize`; ⚠ closes fully once run live |
 | B-8 | Eval baseline deferred by owner until the app is more fully built | Slice 5 live test | process / quality | 🔎 | revisit after Slice 7 |
 | B-9 | Local venvs drift *below* their manifests' own floors — local gates are weaker than CI | Slice 6 | process / tooling | 🆕 | a `make check` / bootstrap script, or a CI-parity note |
+| B-12 | Sign-in's second factor is an authenticator-app code only; offer email codes too | Slice 10 | UX / access | 🆕 | before anyone besides the owner gets an account |
 
 ---
 
@@ -401,10 +402,32 @@ or Slice 7 where noted. None is a security issue (the security review found none
 
 ---
 
+### B-12 — Sign-in's second factor is an authenticator-app code only; offer email codes too 🆕
+
+**Observed:** Slice 10 (2026-12-01). ADR-016 makes MFA required on both pools, TOTP only. The owner
+would rather not install a separate authenticator app; an iPhone's built-in Passwords app can hold
+the code, so TOTP stays for now (owner decision, 2026-12-01). Friends on Android would still need an
+app, so offer email codes before inviting anyone else.
+
+**Likely fix:** turn on email-message MFA alongside TOTP (`MfaSecondFactor(email=True, otp=True)`)
+so each user picks. Per the Cognito docs this needs the Essentials feature plan (free up to 10,000
+MAU) and the pool sending through Amazon SES, with the account out of the SES sandbox. SES costs
+about $0.10 per 1,000 emails. Account recovery is email too, so email MFA protects against a leaked
+password but not a taken-over inbox; keep TOTP available.
+
+**Not SMS:** US delivery needs a registered origination number (weeks, plus a monthly fee), the
+default SNS spend cap is $1/month, SMS can't be removed from the pool once configured, and AWS
+advises against SMS for authentication.
+
+**Refs:** ADR-016; Cognito "SMS and email message MFA" developer guide page.
+
+---
+
 ## Change log
 
 | Version | Date | Change |
 |---|---|---|
+| 0.8 | 2026-12-01 | [B-12] added (Slice 10): email codes as a second sign-in factor before friends get accounts; SMS ruled out. |
 | 0.1 | 2026-07-21 | Backlog doc created (seeded B-1 account picker, B-2 txn pagination/window, B-3 frontend visual pass). Boundary vs. the plan's post-MVP parking lot + the triage flow defined. |
 | 0.7 | 2026-11-26 | [B-11] own-account transfers fixed for Plaid rows (Slice 10, ADR-017). |
 | 0.6 | 2026-11-26 | [B-11] token-secret race fixed (Slice 10, ADR-016). |
