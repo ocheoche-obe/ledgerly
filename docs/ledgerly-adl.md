@@ -60,8 +60,8 @@ Superseded.
 | ADR-013 | Per-file account identity supplied (and confirmed) at upload time | Accepted |
 | ADR-014 | Plaid becomes the primary ingest source (Sandbox only for now) | Accepted |
 | ADR-015 | Loan accounts stay out of spend; Plaid Sandbox data lives under its own user | Accepted |
-| ADR-016 | Plaid Production on prod, on Plaid's free trial | **Proposed** (awaiting owner) |
-| ADR-017 | Transfers between own accounts, from Plaid's own label | **Proposed** (awaiting owner) |
+| ADR-016 | Plaid Production on prod, on Plaid's free trial | **Accepted** (2026-12-01) |
+| ADR-017 | Transfers between own accounts, from Plaid's own label | **Accepted** (2026-12-01) |
 
 ---
 
@@ -935,8 +935,8 @@ The first live Plaid Sandbox sync surfaced two problems ADR-014 had not decided.
 
 ## ADR-016: Plaid Production on prod, on Plaid's free trial
 
-**Status:** Proposed (2026-11-26, Slice 10). Becomes Accepted on the owner's word; nothing here is
-deployed to prod before that.
+**Status:** Accepted (owner, 2026-12-01; proposed 2026-11-26, Slice 10). Prod promotion still waits
+on the owner's approval of the `prod` deploy gate.
 
 ### Context
 
@@ -1014,7 +1014,7 @@ stage with retained data, deletion protection and a manual deploy gate.
 
 ## ADR-017: Transfers between own accounts, from Plaid's own label
 
-**Status:** Proposed (2026-11-26, Slice 10). Becomes Accepted on the owner's word.
+**Status:** Accepted (owner, 2026-12-01; proposed 2026-11-26, Slice 10).
 
 ### Context
 
