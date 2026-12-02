@@ -1,7 +1,7 @@
 # Ledgerly — Build-Time Backlog
 
 **Status:** Living document — append as things are noticed; triage as slices are planned
-**Version:** 0.5
+**Version:** 0.7
 **Created:** 2026-07-21
 
 ---
@@ -51,6 +51,7 @@ When an item is promoted or dropped, mark it Done/Dropped here with a pointer, d
 | B-7 | No backfill path — the 153 already-imported transactions can never be categorized | Slice 5 live test | correctness / UX | ✅ | **Built in Slice 6** (2026-08-07) — `POST /transactions/recategorize`; ⚠ closes fully once run live |
 | B-8 | Eval baseline deferred by owner until the app is more fully built | Slice 5 live test | process / quality | 🔎 | revisit after Slice 7 |
 | B-9 | Local venvs drift *below* their manifests' own floors — local gates are weaker than CI | Slice 6 | process / tooling | 🆕 | a `make check` / bootstrap script, or a CI-parity note |
+| B-12 | Sign-in's second factor is an authenticator-app code only; offer email codes too | Slice 10 | UX / access | 🆕 | before anyone besides the owner gets an account |
 
 ---
 
@@ -387,7 +388,7 @@ or Slice 7 where noted. None is a security issue (the security review found none
 | Finding | Why deferred | Likely fix |
 |---|---|---|
 | Nothing stops the owner linking a **Sandbox** bank while signed in as themselves (ADR-015's separation is a convention) | Needs an owner decision: enforce by user, or keep as convention while Plaid is Sandbox-only | Allow `/plaid/*` only for an allow-listed sub in `dev`, or a visible "Sandbox" warning on the owner's account |
-| The access-tokens secret is one JSON document with an unlocked read-modify-write; a concurrent connect + disconnect could drop a token | Single user; both actions are manual and seconds apart | One secret per Item, or a version-checked write |
+| ~~The access-tokens secret is one JSON document with an unlocked read-modify-write; a concurrent connect + disconnect could drop a token~~ | **Fixed in Slice 10** (ADR-016): a DynamoDB lease around each write | — |
 | Every non-retryable Plaid error is recorded on the connection, including an exhausted mutation-during-pagination restart, and a slow failing sync can overwrite a newer success's error-clear | Self-heals on the next good sync; no data is wrong | Treat restart exhaustion as transient; condition the error write on `lastSyncedAt` |
 | Purge script: sync records of a Sandbox connection with **no** surviving rows are reported, not deleted | Never happened in the real run (all 3 matched); the rule errs toward keeping data | Also select `IMPORT#` by `plaidEnv`-tagged connection IDs once imports carry `plaidEnv` |
 | `react-plaid-link` binds `onSuccess`/`onExit` when the handler is created, so they see that render's state | One handler per token (keyed session) keeps the window short; nothing reads stale state today | Route callbacks through a ref |
@@ -395,9 +396,30 @@ or Slice 7 where noted. None is a security issue (the security review found none
 | Link exit metadata (`link_session_id`, error) is shown, not stored server-side | Connect funnel is one person | A small `POST /plaid/link-events` |
 | Loan-account rows are still sent to the categorizer, though the dashboard excludes them (final `/review-pr` nit) | About a cent of Bedrock per sync; the transaction list still shows those rows with a category | Skip the enqueue for `excluded_from_spend` rows, or give them a fixed "Loan" label |
 | If Plaid's Link script never loads during a Reconnect session, Connect bank stays disabled until a page reload (final `/review-pr` nit) | Recovery is a reload; no data at risk | A timeout that drops the update-mode session and restores the new-connection one |
-| Transfers between own accounts (card payment, CD deposit) count as spend | Owner-deferred to Slice 7 (ADR-015) | Transfer category; Plaid's `personal_finance_category` as an input |
+| ~~Transfers between own accounts (card payment, CD deposit) count as spend~~ | **Fixed in Slice 10** for Plaid rows (ADR-017): Plaid's own label files them under Transfers, left out of the dashboard | CSV rows unchanged |
 
 **Refs:** PR #62; ADR-014; ADR-015; `PLAID_PLAN.md` acceptance round 1.
+
+---
+
+### B-12 — Sign-in's second factor is an authenticator-app code only; offer email codes too 🆕
+
+**Observed:** Slice 10 (2026-12-01). ADR-016 makes MFA required on both pools, TOTP only. The owner
+would rather not install a separate authenticator app; an iPhone's built-in Passwords app can hold
+the code, so TOTP stays for now (owner decision, 2026-12-01). Friends on Android would still need an
+app, so offer email codes before inviting anyone else.
+
+**Likely fix:** turn on email-message MFA alongside TOTP (`MfaSecondFactor(email=True, otp=True)`)
+so each user picks. Per the Cognito docs this needs the Essentials feature plan (free up to 10,000
+MAU) and the pool sending through Amazon SES, with the account out of the SES sandbox. SES costs
+about $0.10 per 1,000 emails. Account recovery is email too, so email MFA protects against a leaked
+password but not a taken-over inbox; keep TOTP available.
+
+**Not SMS:** US delivery needs a registered origination number (weeks, plus a monthly fee), the
+default SNS spend cap is $1/month, SMS can't be removed from the pool once configured, and AWS
+advises against SMS for authentication.
+
+**Refs:** ADR-016; Cognito "SMS and email message MFA" developer guide page.
 
 ---
 
@@ -405,7 +427,10 @@ or Slice 7 where noted. None is a security issue (the security review found none
 
 | Version | Date | Change |
 |---|---|---|
+| 0.8 | 2026-12-01 | [B-12] added (Slice 10): email codes as a second sign-in factor before friends get accounts; SMS ruled out. |
 | 0.1 | 2026-07-21 | Backlog doc created (seeded B-1 account picker, B-2 txn pagination/window, B-3 frontend visual pass). Boundary vs. the plan's post-MVP parking lot + the triage flow defined. |
+| 0.7 | 2026-11-26 | [B-11] own-account transfers fixed for Plaid rows (Slice 10, ADR-017). |
+| 0.6 | 2026-11-26 | [B-11] token-secret race fixed (Slice 10, ADR-016). |
 | 0.5 | 2026-11-16 | [B-11] added: Slice 9 review findings deliberately deferred (none security), each with its reason and likely fix. |
 | 0.4 | 2026-11-15 | [B-10] added (Slice 9): no way to deploy a PR branch to dev except a workstation `cdk deploy`; proposed `workflow_dispatch` dev deploy on the existing OIDC role, after which the local allow rule goes. |
 | 0.3 | 2026-08-07 | [B-9] added from a red CI on PR #44: both venvs were installed *below their own manifests' floors* (ruff 0.15.21 vs `>=0.16.0`; aws-cdk-lib 2.261.0 vs `>=2.262.2`), so the local lint gate passed on code CI rejected. |
