@@ -22,6 +22,7 @@ from core.categories import (
     category_view,
     clean_name,
     new_category,
+    next_sort_order,
     starter_categories,
     validate_status,
 )
@@ -165,7 +166,7 @@ def create_category(sub: str, name: str) -> dict:
         KeyConditionExpression=Key("pk").eq(_pk(sub)) & Key("sk").begins_with("CAT#"),
         ProjectionExpression="sortOrder",
     ).get("Items", [])
-    next_order = max((int(i.get("sortOrder", 0)) for i in existing), default=-1) + 1
+    next_order = next_sort_order(i.get("sortOrder", 0) for i in existing)
 
     cat = new_category(name, sort_order=next_order)  # validates the name (raises ValueError)
     item = {"pk": _pk(sub), "sk": _cat_sk(cat["categoryId"]), **cat}

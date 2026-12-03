@@ -1,7 +1,7 @@
 # Ledgerly — Build-Time Backlog
 
 **Status:** Living document — append as things are noticed; triage as slices are planned
-**Version:** 0.7
+**Version:** 0.9
 **Created:** 2026-07-21
 
 ---
@@ -52,6 +52,7 @@ When an item is promoted or dropped, mark it Done/Dropped here with a pointer, d
 | B-8 | Eval baseline deferred by owner until the app is more fully built | Slice 5 live test | process / quality | 🔎 | revisit after Slice 7 |
 | B-9 | Local venvs drift *below* their manifests' own floors — local gates are weaker than CI | Slice 6 | process / tooling | 🆕 | a `make check` / bootstrap script, or a CI-parity note |
 | B-12 | Sign-in's second factor is an authenticator-app code only; offer email codes too | Slice 10 | UX / access | 🆕 | before anyone besides the owner gets an account |
+| B-13 | The site's CSP lets the browser talk to any S3 bucket, not just the upload bucket | Slice 10 review | security hardening | 🆕 | a slice that already touches the upload bucket |
 
 ---
 
@@ -421,12 +422,33 @@ advises against SMS for authentication.
 
 **Refs:** ADR-016; Cognito "SMS and email message MFA" developer guide page.
 
+### B-13 — The site's CSP lets the browser talk to any S3 bucket, not just the upload bucket 🆕
+
+**Observed (blind review of PR #67, 2026-12-02):** `content_security_policy` in
+`infra/ledgerly/constructs/web.py` allows `connect-src https://*.s3.amazonaws.com` and the
+regional form, because presigned CSV uploads go straight to the upload bucket. That lets a
+script on the page (if one ever got in) send data to any bucket, not only Ledgerly's.
+
+**Why not now:** the CSP is built inside `WebConstruct`, before `IngestConstruct` creates the
+upload bucket, and the bucket's CORS rule already points back at the CloudFront domain. Naming
+the bucket in the CSP would make the headers policy depend on the bucket and the bucket on the
+distribution, a CloudFormation cycle. Breaking it needs a fixed bucket name, which replaces the
+bucket on both stages. The risk is small: the CSP already blocks third-party scripts, and the
+page ships no inline script of its own.
+
+**Likely fix:** give the upload bucket a fixed, stage-scoped name in a slice that touches
+ingest anyway, then list only that bucket's hosts in `connect-src`. If CSV upload is dropped on
+prod (Plaid replaces it), leave S3 out of prod's CSP instead.
+
+**Refs:** ADR-016 (CSP added); architecture §3.1 (presigned upload).
+
 ---
 
 ## Change log
 
 | Version | Date | Change |
 |---|---|---|
+| 0.9 | 2026-12-02 | [B-13] added: the CSP's S3 `connect-src` is any bucket, not just the upload bucket; deferred because naming the bucket needs a fixed bucket name (CloudFormation cycle otherwise). Header version caught up from 0.7. |
 | 0.8 | 2026-12-01 | [B-12] added (Slice 10): email codes as a second sign-in factor before friends get accounts; SMS ruled out. |
 | 0.1 | 2026-07-21 | Backlog doc created (seeded B-1 account picker, B-2 txn pagination/window, B-3 frontend visual pass). Boundary vs. the plan's post-MVP parking lot + the triage flow defined. |
 | 0.7 | 2026-11-26 | [B-11] own-account transfers fixed for Plaid rows (Slice 10, ADR-017). |

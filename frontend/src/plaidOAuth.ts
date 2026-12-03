@@ -60,6 +60,30 @@ export function oauthReturn(
   return { token: saved.token, mode: saved.mode, receivedRedirectUri: location.href };
 }
 
+/**
+ * The bank return to carry through a sign-in, if this page is one. When the owner's Ledgerly
+ * session has lapsed during the bank's sign-in, signing in again would otherwise land on "/"
+ * and drop the return that Link needs to finish.
+ */
+export function bankReturnToKeep(location: Location = window.location): string | undefined {
+  if (location.pathname !== OAUTH_RETURN_PATH ||
+      !new URLSearchParams(location.search).get("oauth_state_id")) {
+    return undefined;
+  }
+  return location.pathname + location.search;
+}
+
+/** Where the address bar goes after a sign-in: a bank return carried through it, or "/". */
+export function pathAfterSignIn(state: unknown): string {
+  if (typeof state !== "string" || !state.startsWith(`${OAUTH_RETURN_PATH}?`)) return "/";
+  const url = new URL(state, "https://ledgerly.invalid");
+  if (url.origin !== "https://ledgerly.invalid" || url.pathname !== OAUTH_RETURN_PATH ||
+      !url.searchParams.get("oauth_state_id")) {
+    return "/";
+  }
+  return url.pathname + url.search;
+}
+
 /** Drop any saved Link session (stale, invalid or finished). */
 export function forgetLinkSession(): void {
   try {

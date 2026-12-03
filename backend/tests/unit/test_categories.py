@@ -10,6 +10,7 @@ from core.categories import (
     category_view,
     clean_name,
     new_category,
+    next_sort_order,
     starter_categories,
     validate_status,
 )
@@ -110,3 +111,9 @@ def test_ulid_is_time_sortable():
 def test_ulid_rejects_bad_randomness_length():
     with pytest.raises(ValueError, match="10 bytes"):
         new_ulid(randomness=b"\x00" * 9)
+
+
+def test_next_sort_order_ignores_the_transfers_slot():
+    assert next_sort_order([]) == 0
+    assert next_sort_order([0, 1, 2]) == 3
+    assert next_sort_order([0, 1, 10_000]) == 2  # Transfers stays last

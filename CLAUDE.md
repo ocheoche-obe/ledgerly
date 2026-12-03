@@ -298,8 +298,10 @@ _Solidified at the end of Slice 1. Binding:_
 
 ## Current build phase
 
-**Slice 10 — Plaid Production on prod (free trial, ADR-016/017 Accepted 2026-12-01): 🔨 IN PROGRESS (2026-11-26).**
-PR #67 open; the prod key, the Plaid redirect URI and the prod deploy are the owner's.
+**Slice 10 — Plaid Production on prod (free trial, ADR-016/017 Accepted 2026-12-01): 🔨 LIVE on prod (2026-12-02).**
+#67 merged and deployed; the owner linked their checking on prod. Open: linking the credit cards
+paid from checking (the checking-side card payment files as a transfer, so card spending shows
+nowhere until the card itself is linked) and a look at the prod dashboard. Prod sign-in needs a TOTP code (MFA required).
 
 **Slice 9 — Plaid Sandbox ingest: ✅ COMPLETE (2026-11-16)** — #61 (backend) + #62 (Bank
 connections UI). Verified live on `dev` through the real UI (Playwright) as the **dev-only Cognito

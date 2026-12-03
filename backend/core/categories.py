@@ -9,6 +9,7 @@ the owner reorder later.
 from __future__ import annotations
 
 from core.ids import new_ulid
+from core.transfers import TRANSFER_SORT_ORDER
 
 MAX_NAME_LEN = 60
 STATUS_ACTIVE = "active"
@@ -62,6 +63,16 @@ def new_category(name: str, *, sort_order: int, ulid: str | None = None) -> dict
         "status": STATUS_ACTIVE,
         "sortOrder": sort_order,
     }
+
+
+def next_sort_order(existing_orders) -> int:
+    """The sortOrder for a new owner category: after every owner category, before Transfers.
+
+    The system Transfers category sits at ``TRANSFER_SORT_ORDER`` so it lists last (ADR-017);
+    counting it here would push every new category after it.
+    """
+    owner_orders = (int(o) for o in existing_orders if int(o) < TRANSFER_SORT_ORDER)
+    return max(owner_orders, default=-1) + 1
 
 
 def starter_categories() -> list[dict]:
