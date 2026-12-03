@@ -1,7 +1,7 @@
 # Ledgerly — Implementation Plan & Roadmap
 
 **Status:** Living document — the authoritative "what order, what's done, what's next"
-**Version:** 1.6
+**Version:** 1.7
 **Created:** 2026-07-12
 
 ---
@@ -83,7 +83,7 @@ whose findings loop back into new requirements, ADRs, or slices here.
 | 7 | Review queue, corrections & transaction management | FR-3.4, FR-6.1–6.3 | ⬜ | — |
 | 8 | v1 hardening + first real cycle | NFR-7.x, success criteria | ⬜ | — |
 | 9 | **Plaid Sandbox ingest** — runs next, *before* Slice 7 (owner reorder, 2026-11-14) | FR-2.3, NFR-4.3/4.5 | ✅ complete (2026-11-16) — verified live on dev through the real UI; Plaid acceptance PASS; ADR-014 + ADR-015 | [#61](https://github.com/ocheoche-obe/ledgerly/pull/61), [#62](https://github.com/ocheoche-obe/ledgerly/pull/62) |
-| 10 | **Plaid Production on prod** (free trial, ADR-016) + Transfer category | FR-2.3, NFR-1.1, NFR-4.x | 🔨 started 2026-11-26 — PR open; prod deploy and first real link are the owner's | — |
+| 10 | **Plaid Production on prod** (free trial, ADR-016/017 Accepted) + Transfer category | FR-2.3, NFR-1.1, NFR-4.x | 🔨 live on prod 2026-12-02 — merged and deployed; the owner linked their checking. Open: linking the credit cards paid from checking, and a look at the prod dashboard once the first sync has categorized | [#67](https://github.com/ocheoche-obe/ledgerly/pull/67) |
 
 > Slicing rationale: Slice 1 is the **thinnest end-to-end proof** that the whole stack
 > works deployed (the kit's rule) — thinner than the interview candidate ("CSV upload →
@@ -747,3 +747,4 @@ The dev table holds **153 uncategorized real transactions** (`chase-5980`: 59 in
 | 1.4 | 2026-11-16 | Slice 9 ✅ complete (#61 backend, #62 bank connections UI). Verified live on dev through the real UI as a dev-only Sandbox user; Plaid acceptance PASS. ADR-015 (loan accounts out of spend; Sandbox data under its own user); 701 Sandbox items purged from the owner's partition with the owner's approval. Merge cadence changed by the owner: a clean blind `/review-pr` + green CI merges without waiting (CLAUDE.md "Who merges"). Backlog [B-10] (dispatchable dev deploy), [B-11] (deferred review findings) |
 | 1.5 | 2026-11-26 | Slice 10 🔨 started: Plaid Production on prod on the free trial (ADR-016, Proposed): per-stage Plaid environment check, OAuth return page, 730 days of history, MFA required, CSP, [B-11] token race fixed. Transfer category follows in its own PR. |
 | 1.6 | 2026-11-26 | Slice 10: Transfer category from Plaid's own `personal_finance_category` label (ADR-017, Proposed); transfers left out of the dashboard. |
+| 1.7 | 2026-12-02 | Slice 10 live on prod: #67 merged and deployed (ADR-016/017 Accepted 2026-12-01), owner signed in with TOTP and linked their checking through Plaid Production. Wrap-up PR fixes two review nits (new categories listed after Transfers; a bank return lost when the sign-in had lapsed) and logs [B-13]. |

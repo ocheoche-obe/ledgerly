@@ -15,6 +15,7 @@ import { SettingsPanel } from "./SettingsPanel";
 import { CategoriesPanel } from "./CategoriesPanel";
 import { ImportPanel } from "./ImportPanel";
 import { TransactionsPanel } from "./TransactionsPanel";
+import { bankReturnToKeep, pathAfterSignIn } from "./plaidOAuth";
 import { styles } from "./styles";
 
 interface TxnWindow {
@@ -57,7 +58,8 @@ export default function App() {
         if (window.location.search.includes("code=")) {
           const u = await mgr.signinRedirectCallback();
           setUser(u);
-          window.history.replaceState({}, document.title, "/");
+          // Back to "/", or to a bank's return if the sign-in started on one.
+          window.history.replaceState({}, document.title, pathAfterSignIn(u.state));
         } else {
           const u = await mgr.getUser();
           if (u && !u.expired) setUser(u);
@@ -95,7 +97,7 @@ export default function App() {
       .catch((e) => setError(e instanceof Error ? e.message : String(e)));
   };
 
-  const login = () => mgr?.signinRedirect();
+  const login = () => mgr?.signinRedirect({ state: bankReturnToKeep() });
   const logout = async () => {
     setSettings(null);
     setCategories(null);

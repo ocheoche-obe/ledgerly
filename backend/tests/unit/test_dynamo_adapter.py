@@ -210,3 +210,14 @@ def test_put_transaction_is_idempotent(dynamo):
     }
     assert dynamo.put_transaction("sub-1", body) is True
     assert dynamo.put_transaction("sub-1", body) is False  # same key → no dup
+
+
+def test_create_category_lists_before_transfers(dynamo):
+    starters = dynamo.list_categories("sub-1")
+    assert dynamo.ensure_transfer_category("sub-1")
+
+    created = dynamo.create_category("sub-1", "Coffee")
+
+    assert created["sortOrder"] == len(starters)  # not after Transfers' 10_000
+    names = [c["name"] for c in dynamo.list_categories("sub-1")]
+    assert names[-2:] == ["Coffee", "Transfers"]
