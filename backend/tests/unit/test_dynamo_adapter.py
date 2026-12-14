@@ -105,6 +105,33 @@ def test_starters_not_reseeded_after_deletion(dynamo):
     assert len(remaining) == len(cats) - 1  # not re-seeded back to full
 
 
+def test_two_first_loads_at_once_seed_one_set(dynamo):
+    """The app asks for categories and the dashboard summary in the same moment, so two
+    requests can both read an unset flag. Replay that: the second seed runs after the first
+    finished but with the flag it read before the first set it."""
+    from core.categories import STARTER_CATEGORIES
+
+    dynamo.list_categories("sub-1")  # the first request seeds and sets the flag
+    dynamo._table.update_item(  # the second request read the profile before that
+        Key={"pk": "USER#sub-1", "sk": "PROFILE"}, UpdateExpression="REMOVE startersSeeded"
+    )
+    cats = dynamo.list_categories("sub-1")  # ...so it seeds too
+
+    assert [c["name"] for c in cats] == list(STARTER_CATEGORIES)  # each name once
+
+
+def test_a_late_second_seed_keeps_the_owners_edits(dynamo):
+    cats = dynamo.list_categories("sub-1")
+    housing = next(c for c in cats if c["name"] == "Housing")
+    dynamo.update_category("sub-1", housing["categoryId"], name="Rent")
+    dynamo._table.update_item(
+        Key={"pk": "USER#sub-1", "sk": "PROFILE"}, UpdateExpression="REMOVE startersSeeded"
+    )
+
+    names = [c["name"] for c in dynamo.list_categories("sub-1")]
+    assert "Rent" in names and "Housing" not in names
+
+
 def test_create_category_appends_after_starters(dynamo):
     starters = dynamo.list_categories("sub-1")
     created = dynamo.create_category("sub-1", "  Coffee  ")

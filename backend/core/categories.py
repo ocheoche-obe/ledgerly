@@ -4,7 +4,8 @@ A category is an owner-defined spending bucket. This module owns the *shape* and
 a category (validation, the new-category item, the owner-facing projection, the starter
 set); persistence lives in ``adapters/`` (architecture §5.2). Categories key as
 ``CAT#<ulid>`` (architecture §2.4); the ULID sorts by creation time, and ``sortOrder`` lets
-the owner reorder later.
+the owner reorder later. Starter categories are the exception: they key as
+``CAT#starter-<slug>``, a fixed ID, so two first loads that seed at once write one set ([B-14]).
 """
 from __future__ import annotations
 
@@ -75,9 +76,24 @@ def next_sort_order(existing_orders) -> int:
     return max(owner_orders, default=-1) + 1
 
 
+STARTER_ID_PREFIX = "starter-"
+
+
+def starter_category_id(name: str) -> str:
+    """The fixed ID of a starter category: ``starter-`` plus its name as a slug.
+
+    Fixed, not a fresh ULID, so two first loads that seed at the same time write the *same*
+    keys and the second write is a no-op. With fresh ULIDs each load wrote its own full set,
+    and the owner saw every starter twice (found on prod, 2026-12-14).
+    """
+    slug = "-".join("".join(ch if ch.isalnum() else " " for ch in name.lower()).split())
+    return STARTER_ID_PREFIX + slug
+
+
 def starter_categories() -> list[dict]:
     """The full starter set as new-category items, in display order (FR-4.4)."""
-    return [new_category(name, sort_order=i) for i, name in enumerate(STARTER_CATEGORIES)]
+    return [new_category(name, sort_order=i, ulid=starter_category_id(name))
+            for i, name in enumerate(STARTER_CATEGORIES)]
 
 
 def validate_status(status: str) -> str:

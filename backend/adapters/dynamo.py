@@ -128,20 +128,31 @@ def _ensure_starter_categories(sub: str) -> None:
 
     Ordering matters for durability: we write the starters *first*, then flip the
     `startersSeeded` flag. If the Lambda dies mid-seed, the flag stays unset and the next
-    load simply retries — a recoverable duplicate at worst, never a permanent empty list.
-    (The reverse order would strand the owner with no categories after a crash.) The
-    `attribute_not_exists` guard on the flag stops steady-state re-seeding once it succeeds;
-    a concurrent first-load double-seed is a non-issue for a single-user app and only ever
-    costs a cosmetic duplicate.
+    load simply retries. (The reverse order would strand the owner with no categories after
+    a crash.)
+
+    Two first loads at once are normal, not rare: the app asks for the categories and the
+    dashboard summary in the same moment, and both read an unset flag. Each starter therefore
+    has a fixed ID (``core.categories.starter_category_id``) and is written only if it is
+    missing, so the second seed changes nothing. With fresh IDs both seeds landed and every
+    starter showed up twice (prod, 2026-12-14; ``ops/dedupe_categories.py`` cleans that up).
     """
     get_or_create_settings(sub)  # PROFILE must exist to carry the flag
     key = {"pk": _pk(sub), "sk": "PROFILE"}
     if _table.get_item(Key=key).get("Item", {}).get("startersSeeded"):
         return  # already seeded
 
-    with _table.batch_writer() as batch:
-        for cat in starter_categories():
-            batch.put_item(Item={"pk": _pk(sub), "sk": _cat_sk(cat["categoryId"]), **cat})
+    for cat in starter_categories():
+        try:
+            _table.put_item(
+                Item={"pk": _pk(sub), "sk": _cat_sk(cat["categoryId"]), **cat},
+                ConditionExpression="attribute_not_exists(sk)",
+            )
+        except ClientError as err:
+            if err.response["Error"]["Code"] != "ConditionalCheckFailedException":
+                raise
+            # Already written by a seed running alongside this one: keep that copy, since
+            # the owner may already have renamed or archived it.
 
     _table.update_item(
         Key=key,
