@@ -14,8 +14,9 @@ Safeguards, in order:
      nobody looked at.
   4. Before any change, every item the plan touches is written to a JSON manifest in the temp
      directory (outside the repo). The table also has point-in-time recovery (35 days).
-  5. Each duplicate is archived first, then the script waits six minutes so a categorizer or
-     Plaid sync run already in flight finishes. Then its transactions, rules and budgets move,
+  5. Each duplicate is archived and its rules moved first, then the script waits six minutes
+     (keep it above the categorizer's 5-minute and the Plaid sync's 3-minute Lambda timeouts)
+     so a run already in flight finishes. Then its transactions and budgets move,
      and it is deleted last, only if a fresh read shows nothing pointing at it and nothing
      was skipped; otherwise it stays (archived), the script says which items, and running it
      again finishes the job. Every write is conditional on the item still being as it was read.
@@ -111,30 +112,36 @@ def _execute(table, sub: str, items: list[dict], plan,
             Key={"pk": pk, "sk": sk}, ConditionExpression="amountCents = :a",
             ExpressionAttributeValues={":a": by_sk[sk]["amountCents"]}))
 
-    for sk in plan.categories:  # 1. archive: the categorizer stops filing into it
+    def _move(keys: list[str]) -> None:  # re-point rows at the kept copy
+        for sk in keys:
+            dup = by_sk[sk]["categoryId"]
+            keeper = plan.merges[dup]
+            update, values = "SET categoryId = :k", {":k": keeper, ":d": dup}
+            if sk.startswith(TXN) and "gsi1pk" in by_sk[sk]:
+                update += ", gsi1pk = :g"
+                values[":g"] = f"{pk}#CAT#{keeper}"
+            if not _conditional(lambda sk=sk, update=update, values=values: table.update_item(
+                    Key={"pk": pk, "sk": sk}, UpdateExpression=update,
+                    ConditionExpression="categoryId = :d", ExpressionAttributeValues=values)):
+                skipped.append(sk)
+
+    for sk in plan.categories:  # 1. archive: the categorizer's model stops filing into it
         if not _conditional(lambda sk=sk: table.update_item(
                 Key={"pk": pk, "sk": sk}, UpdateExpression="SET #s = :a",
                 ConditionExpression="attribute_exists(sk)",
                 ExpressionAttributeNames={"#s": "status"},
                 ExpressionAttributeValues={":a": STATUS_ARCHIVED})):
             skipped.append(sk)
+    # Rules too, before the wait: the categorizer's rule path files into a rule's category
+    # whatever its status, so a rule left on the copy would keep feeding it.
+    _move(plan.rules)
 
     # A categorizer or sync run already in flight read the category list before the archive
     # and may still file into a duplicate; new runs no longer see it. Let those runs finish.
     print(f"Archived the duplicates; waiting {settle_seconds}s for in-flight runs to finish.")
     time.sleep(settle_seconds)
 
-    for sk in plan.transactions + plan.rules:  # 2. move transactions and rules
-        dup = by_sk[sk]["categoryId"]
-        keeper = plan.merges[dup]
-        update, values = "SET categoryId = :k", {":k": keeper, ":d": dup}
-        if sk.startswith(TXN) and "gsi1pk" in by_sk[sk]:
-            update += ", gsi1pk = :g"
-            values[":g"] = f"{pk}#CAT#{keeper}"
-        if not _conditional(lambda sk=sk, update=update, values=values: table.update_item(
-                Key={"pk": pk, "sk": sk}, UpdateExpression=update,
-                ConditionExpression="categoryId = :d", ExpressionAttributeValues=values)):
-            skipped.append(sk)
+    _move(plan.transactions)  # 2. transactions
 
     for old, new in plan.budget_moves:  # 3. budgets: copy to the kept copy, then drop
         item = {**by_sk[old], "sk": new, "categoryId": plan.merges[by_sk[old]["categoryId"]]}
@@ -155,7 +162,12 @@ def _execute(table, sub: str, items: list[dict], plan,
     for dup in sorted(plan.merges):
         if dup in pointing or skipped:
             continue  # keep it (archived) so a re-run can still merge what is left
-        table.delete_item(Key={"pk": pk, "sk": CAT + dup})
+        # Still archived, as step 1 left it: a copy the owner restored meanwhile stays.
+        if not _conditional(lambda dup=dup: table.delete_item(
+                Key={"pk": pk, "sk": CAT + dup}, ConditionExpression="#s = :a",
+                ExpressionAttributeNames={"#s": "status"},
+                ExpressionAttributeValues={":a": STATUS_ARCHIVED})):
+            skipped.append(CAT + dup)
     return skipped
 
 

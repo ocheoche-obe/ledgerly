@@ -270,3 +270,45 @@ def test_the_wait_comes_after_the_archive_and_before_any_move(script, monkeypatc
     module._execute(table, SUB, items, plan_dedupe(items))
     assert seen == {"seconds": module.SETTLE_SECONDS, "status": "archived", "t3": "A-HOUSING"}
     assert module.SETTLE_SECONDS > 300  # the categorizer Lambda's timeout
+
+
+def test_a_budget_set_on_the_kept_copy_mid_run_is_not_overwritten(script):
+    module, table = script
+    items = list(_rows(table).values())
+    plan = plan_dedupe(items)
+    # During the wait the owner sets December's budget on the kept copy.
+    table.put_item(Item={"pk": PK, **_budget("M#2026-12", "B-HOUSING", 7)})
+    assert module._execute(table, SUB, items, plan, settle_seconds=0) == [
+        "BUDGET#M#2026-12#B-HOUSING"]
+    rows = _rows(table)
+    assert rows["BUDGET#M#2026-12#B-HOUSING"]["amountCents"] == 7  # the owner's
+    assert rows["BUDGET#M#2026-12#A-HOUSING"]["amountCents"] == 150000  # left in place
+    assert rows["CAT#A-HOUSING"]["status"] == "archived"
+
+
+def test_a_copy_restored_mid_run_is_not_deleted(script, monkeypatch):
+    module, table = script
+    items = list(_rows(table).values())
+    plan = plan_dedupe(items)
+    real_read = module._read_partition
+
+    def read_then_owner_restores(t, sub):
+        rows = real_read(t, sub)
+        t.update_item(Key={"pk": PK, "sk": "CAT#A-HOUSING"}, UpdateExpression="SET #s = :a",
+                      ExpressionAttributeNames={"#s": "status"},
+                      ExpressionAttributeValues={":a": "active"})
+        return rows
+
+    monkeypatch.setattr(module, "_read_partition", read_then_owner_restores)
+    assert module._execute(table, SUB, items, plan, settle_seconds=0) == ["CAT#A-HOUSING"]
+    assert _rows(table)["CAT#A-HOUSING"]["status"] == "active"
+
+
+def test_rules_move_before_the_wait(script, monkeypatch):
+    module, table = script
+    items = list(_rows(table).values())
+    seen = {}
+    monkeypatch.setattr(module.time, "sleep", lambda s: seen.update(
+        rule=_rows(table)["RULE#rent co"]["categoryId"]))
+    module._execute(table, SUB, items, plan_dedupe(items))
+    assert seen == {"rule": "B-HOUSING"}
