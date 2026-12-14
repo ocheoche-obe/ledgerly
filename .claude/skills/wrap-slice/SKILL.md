@@ -121,7 +121,9 @@ After steps 4–7 have landed on the branch, the PR is in its **final state**. T
    (`gh pr merge <N> --squash --delete-branch`, matching how earlier slices merged).
 
 **Do not merge — stop and ask the owner — if the PR deletes data, touches prod, changes a UI, or
-needs an owner decision** (CLAUDE.md "Who merges"). Merging deploys `dev` via `deploy.yml`; **prod
+needs an owner decision** (CLAUDE.md "Who merges"). For a UI change, first run the browser
+function check and take the before/after screenshots as the dev Sandbox user, and report both in the
+PR body as "Who merges" says. Merging deploys `dev` via `deploy.yml`; **prod
 promotion stays the owner's manual approval** — never approve the `prod` environment gate.
 
 ## 9. Hand off
