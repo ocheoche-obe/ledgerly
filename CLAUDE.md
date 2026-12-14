@@ -275,6 +275,9 @@ _Solidified at the end of Slice 1. Binding:_
     `deploy.yml` — merging deploys `dev` only; prod promotion stays the owner's approval), and
     anything that needs an **owner decision** (product behaviour, cost, scope, an ADR choice).
     When it isn't obvious which side a PR falls on, ask.
+  - **UI changes wait for the owner too** (owner, 2026-12-13; agent-harness ADR-0006): a PR that
+    changes what a user sees or clicks merges only once its body reports the browser function check
+    and before/after screenshots the reviewer's UI check asks for, and the owner says it's good.
   - `Bash(gh pr merge:*)` is allowlisted in `.claude/settings.local.json` for this.
 - **Blind review after every PR (owner rule, 2026-11-15; binding):** after opening *any* PR —
   slice or cleanup — run **`/harness:review-pr`** (and again on the final state before merging). It reviews the PR in a fresh, read-only subagent
