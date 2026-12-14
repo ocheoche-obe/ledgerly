@@ -120,8 +120,8 @@ After steps 4–7 have landed on the branch, the PR is in its **final state**. T
 4. Only when both hold: `gh pr ready <N>` (if a draft), then **merge it yourself**
    (`gh pr merge <N> --squash --delete-branch`, matching how earlier slices merged).
 
-**Do not merge — stop and ask the owner — if the PR deletes data, touches prod, or needs an
-owner decision** (CLAUDE.md "Who merges"). Merging deploys `dev` via `deploy.yml`; **prod
+**Do not merge — stop and ask the owner — if the PR deletes data, touches prod, changes a UI, or
+needs an owner decision** (CLAUDE.md "Who merges"). Merging deploys `dev` via `deploy.yml`; **prod
 promotion stays the owner's manual approval** — never approve the `prod` environment gate.
 
 ## 9. Hand off
