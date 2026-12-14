@@ -14,11 +14,13 @@ Safeguards, in order:
      nobody looked at.
   4. Before any change, every item the plan touches is written to a JSON manifest in the temp
      directory (outside the repo). The table also has point-in-time recovery (35 days).
-  5. Each duplicate is archived first, then its transactions, rules and budgets move, and it
-     is deleted last, so a run that dies partway can simply be run again. Every write is
-     conditional on the item still being as it was read. A duplicate is deleted only when a
-     fresh read shows nothing pointing at it and nothing was skipped; otherwise it stays
-     (archived), the script says which items, and running it again finishes the job.
+  5. Each duplicate is archived first, then the script waits six minutes so a categorizer or
+     Plaid sync run already in flight finishes. Then its transactions, rules and budgets move,
+     and it is deleted last, only if a fresh read shows nothing pointing at it and nothing
+     was skipped; otherwise it stays (archived), the script says which items, and running it
+     again finishes the job. Every write is conditional on the item still being as it was read.
+  6. Copies are matched by name alone, so two same-name categories the owner made merge too.
+     The dry run lists, per name, which copy stays and which merge in: read it first.
 
 Find the sub: without ``--sub`` the script lists each partition that has duplicates (it reads
 category items only and changes nothing).
@@ -37,6 +39,7 @@ import json
 import os
 import sys
 import tempfile
+import time
 from collections import Counter, defaultdict
 from datetime import UTC, datetime
 from pathlib import Path
@@ -46,11 +49,14 @@ from boto3.dynamodb.conditions import Attr, Key
 from botocore.exceptions import ClientError
 
 from core.categories import STATUS_ARCHIVED
-from core.category_dedupe import CAT, TXN, DedupeBlockedError, name_key, plan_dedupe
+from core.category_dedupe import CAT, TXN, DedupeBlockedError, name_key, orphans, plan_dedupe
 from core.transfers import KIND_TRANSFER
 
 LEDGERLY_ACCOUNT = "816020558700"
 TABLES = ("ledgerly-dev", "ledgerly-prod")
+# Longer than the categorizer Lambda's 5-minute timeout (and the Plaid sync's 3): a run that
+# read the category list before the duplicate was archived has finished by the time it moves.
+SETTLE_SECONDS = 360
 
 
 def _read_partition(table, sub: str) -> list[dict]:
@@ -93,7 +99,8 @@ def _conditional(write) -> bool:
         return False
 
 
-def _execute(table, sub: str, items: list[dict], plan) -> list[str]:
+def _execute(table, sub: str, items: list[dict], plan,
+             settle_seconds: int = SETTLE_SECONDS) -> list[str]:
     """Carry the plan out; return the keys that changed underneath it and were skipped."""
     pk = f"USER#{sub}"
     by_sk = {i["sk"]: i for i in items}
@@ -111,6 +118,11 @@ def _execute(table, sub: str, items: list[dict], plan) -> list[str]:
                 ExpressionAttributeNames={"#s": "status"},
                 ExpressionAttributeValues={":a": STATUS_ARCHIVED})):
             skipped.append(sk)
+
+    # A categorizer or sync run already in flight read the category list before the archive
+    # and may still file into a duplicate; new runs no longer see it. Let those runs finish.
+    print(f"Archived the duplicates; waiting {settle_seconds}s for in-flight runs to finish.")
+    time.sleep(settle_seconds)
 
     for sk in plan.transactions + plan.rules:  # 2. move transactions and rules
         dup = by_sk[sk]["categoryId"]
@@ -153,6 +165,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--sub", help="Cognito sub whose partition to clean (omit to list)")
     parser.add_argument("--execute", action="store_true", help="actually change the data")
     parser.add_argument("--selection", help="fingerprint from the dry run (required to execute)")
+    parser.add_argument("--settle-seconds", type=int, default=SETTLE_SECONDS,
+                        help=argparse.SUPPRESS)  # tests only
     parser.add_argument("--manifest-dir", default=tempfile.gettempdir(),
                         help="where the before-change manifest goes (default: the temp dir)")
     args = parser.parse_args(argv)
@@ -180,6 +194,12 @@ def main(argv: list[str] | None = None) -> int:
 
     print(json.dumps({"table": args.table, "sub": args.sub, "partitionItems": len(items),
                       **plan.summary()}, indent=2))
+    for group in plan.groups:
+        print(f"  {group['name']}: keep {group['keep']}; merge in "
+              + ", ".join(group["remove"]))
+    if orphans(items):
+        print(f"Note: {len(orphans(items))} rows already point at a category that no longer "
+              "exists; this script does not change them.")
     if not plan.merges:
         print("Nothing to merge.")
         return 0
@@ -201,7 +221,7 @@ def main(argv: list[str] | None = None) -> int:
         json.dump([i for i in items if i["sk"] in touched], fh, default=str, indent=1)
     print(f"Manifest of the {len(touched)} items written to {manifest}")
 
-    skipped = _execute(table, args.sub, items, plan)
+    skipped = _execute(table, args.sub, items, plan, args.settle_seconds)
     after = _read_partition(table, args.sub)
     try:
         left = set(plan_dedupe(after).merges)
@@ -214,11 +234,15 @@ def main(argv: list[str] | None = None) -> int:
     print(f"Removed {len(set(plan.merges) - left)} of {len(plan.merges)} duplicate categories. "
           f"Kept (archived) because something still uses them: {len(left)}; skipped because "
           f"they changed during the run: {len(skipped)}")
-    for sk in skipped + still_on:
+    stranded = sorted(set(orphans(after)) - set(orphans(items)))
+    if stranded:
+        print(f"WARNING: {len(stranded)} rows now point at a removed category (the manifest "
+              "has the removed copies):")
+    for sk in skipped + still_on + stranded:
         print(f"  {sk}")
     if left or skipped:
         print("Run the dry run again: it plans what is left.")
-    return 0 if not left and not skipped else 1
+    return 0 if not left and not skipped and not stranded else 1
 
 if __name__ == "__main__":
     sys.exit(main())

@@ -13,7 +13,7 @@ import boto3
 import pytest
 from moto import mock_aws
 
-from core.category_dedupe import DedupeBlockedError, plan_dedupe
+from core.category_dedupe import DedupeBlockedError, orphans, plan_dedupe
 
 SUB = "owner-sub"
 PK = f"USER#{SUB}"
@@ -105,6 +105,12 @@ def test_three_copies_with_different_budgets_block():
         plan_dedupe(items)
 
 
+def test_orphans_are_rows_pointing_at_a_missing_category():
+    items = [_cat("A", "Housing"), _txn("t1", "A"), _txn("t2", "GONE"),
+             {"sk": "TXN#2026-12-03#t3", "categoryId": None}, _budget("M#2026-12", "GONE", 1)]
+    assert orphans(items) == ["BUDGET#M#2026-12#GONE", "TXN#2026-12-01#t2"]
+
+
 def test_no_duplicates_means_an_empty_plan():
     plan = plan_dedupe([_cat("A", "Housing"), _cat("B", "Groceries"), _txn("t", "A")])
     assert not plan.merges and not plan.transactions
@@ -154,6 +160,28 @@ def test_listing_and_dry_run_change_nothing(script, capsys):
     assert _rows(table) == before
 
 
+def test_dry_run_says_which_copy_stays(script, capsys):
+    module, _ = script
+    assert module.main(["--sub", SUB]) == 0
+    assert ("Housing: keep B-HOUSING (active, 2 transactions); merge in A-HOUSING "
+            "(active, 1 transactions)") in capsys.readouterr().out
+
+
+def test_wrong_account_is_refused(script, monkeypatch):
+    module, table = script
+    before = _rows(table)
+    monkeypatch.setattr(module, "LEDGERLY_ACCOUNT", "816020558700")
+    assert module.main(["--sub", SUB]) == 2
+    assert _rows(table) == before
+
+
+def test_conflicting_budgets_block_the_script(script, capsys):
+    module, table = script
+    table.put_item(Item={"pk": PK, **_budget("M#2026-12", "B-HOUSING", 1)})
+    assert module.main(["--sub", SUB]) == 3
+    assert "BLOCKED" in capsys.readouterr().out
+
+
 def test_execute_needs_the_printed_fingerprint(script):
     module, table = script
     before = _rows(table)
@@ -165,7 +193,7 @@ def test_execute_merges_and_leaves_everything_pointing_at_the_kept_copy(script, 
     module, table = script
     digest = plan_dedupe(list(_rows(table).values())).digest
     assert module.main(["--sub", SUB, "--execute", "--selection", digest,
-                        "--manifest-dir", str(tmp_path)]) == 0
+                        "--manifest-dir", str(tmp_path), "--settle-seconds", "0"]) == 0
     rows = _rows(table)
     assert "CAT#A-HOUSING" not in rows and rows["CAT#B-HOUSING"]["status"] == "active"
     assert rows["TXN#2026-12-01#t3"]["categoryId"] == "B-HOUSING"
@@ -186,7 +214,7 @@ def test_a_row_changed_mid_run_keeps_the_duplicate_instead_of_stranding_it(scrip
     table.update_item(Key={"pk": PK, "sk": "TXN#2026-12-01#t3"},
                       UpdateExpression="SET categoryId = :g",
                       ExpressionAttributeValues={":g": "A-GROC"})
-    assert module._execute(table, SUB, items, plan) == ["TXN#2026-12-01#t3"]
+    assert module._execute(table, SUB, items, plan, settle_seconds=0) == ["TXN#2026-12-01#t3"]
     rows = _rows(table)
     assert rows["CAT#A-HOUSING"]["status"] == "archived"  # kept, not deleted
     assert rows["TXN#2026-12-01#t3"]["categoryId"] == "A-GROC"  # owner's edit stands
@@ -205,7 +233,7 @@ def test_a_row_filed_into_the_duplicate_after_its_move_keeps_the_duplicate(scrip
 
     module._read_partition = read_after_a_late_categorizer_write
     try:
-        assert module._execute(table, SUB, items, plan) == []
+        assert module._execute(table, SUB, items, plan, settle_seconds=0) == []
     finally:
         module._read_partition = real_read
     rows = _rows(table)
@@ -222,7 +250,23 @@ def test_a_budget_changed_mid_run_is_not_deleted(script):
     table.update_item(Key={"pk": PK, "sk": "BUDGET#M#2026-11#A-HOUSING"},
                       UpdateExpression="SET amountCents = :a",
                       ExpressionAttributeValues={":a": 99})
-    assert module._execute(table, SUB, items, plan) == ["BUDGET#M#2026-11#A-HOUSING"]
+    assert module._execute(table, SUB, items, plan, settle_seconds=0) == ["BUDGET#M#2026-11#A-HOUSING"]
     rows = _rows(table)
     assert rows["BUDGET#M#2026-11#A-HOUSING"]["amountCents"] == 99
     assert rows["CAT#A-HOUSING"]["status"] == "archived"
+
+
+def test_the_wait_comes_after_the_archive_and_before_any_move(script, monkeypatch):
+    module, table = script
+    items = list(_rows(table).values())
+    seen = {}
+
+    def fake_sleep(seconds):
+        rows = _rows(table)
+        seen.update(seconds=seconds, status=rows["CAT#A-HOUSING"]["status"],
+                    t3=rows["TXN#2026-12-01#t3"]["categoryId"])
+
+    monkeypatch.setattr(module.time, "sleep", fake_sleep)
+    module._execute(table, SUB, items, plan_dedupe(items))
+    assert seen == {"seconds": module.SETTLE_SECONDS, "status": "archived", "t3": "A-HOUSING"}
+    assert module.SETTLE_SECONDS > 300  # the categorizer Lambda's timeout

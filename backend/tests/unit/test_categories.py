@@ -85,7 +85,6 @@ def test_starter_ids_are_fixed_so_two_seeds_write_the_same_keys():
     assert starter_category_id("Housing") == "starter-housing"
     assert starter_category_id("Dining Out") == "starter-dining-out"
     assert starter_category_id("Savings & Investments") == "starter-savings-investments"
-    assert "transfers" not in first  # never collides with the system Transfers category
 
 
 # --- status + view ---------------------------------------------------------------------

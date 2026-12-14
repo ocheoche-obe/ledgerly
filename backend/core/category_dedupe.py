@@ -49,6 +49,8 @@ class DedupePlan:
     # duplicate categoryId -> kept categoryId
     merges: dict[str, str] = field(default_factory=dict)
     names: dict[str, str] = field(default_factory=dict)  # kept categoryId -> its name
+    # For the dry run's eyes only (not in the fingerprint): per name, which copy stays.
+    groups: list[dict] = field(default_factory=list)
     transactions: list[str] = field(default_factory=list)  # sort keys to re-point
     rules: list[str] = field(default_factory=list)  # sort keys to re-point
     budget_moves: list[tuple[str, str]] = field(default_factory=list)  # (old sk, new sk)
@@ -90,6 +92,20 @@ def _budget_cycle(sk: str, category_id: str) -> str | None:
     return sk[len(BUDGET):-len(suffix)]
 
 
+def _describe(cat: dict, txn_counts: Counter) -> str:
+    return (f"{cat['categoryId']} ({cat.get('status', 'active')}, "
+            f"{txn_counts[cat['categoryId']]} transactions)")
+
+
+def orphans(items: list[dict]) -> list[str]:
+    """Rows whose ``categoryId`` names a category that no longer exists. A cleanup must never
+    leave one, since the dashboard counts it in the totals but shows it in no category row."""
+    existing = {i["sk"][len(CAT):] for i in items if i["sk"].startswith(CAT)}
+    return sorted(i["sk"] for i in items
+                  if not i["sk"].startswith(CAT) and i.get("categoryId")
+                  and i["categoryId"] not in existing)
+
+
 def plan_dedupe(items: list[dict]) -> DedupePlan:
     categories = [i for i in items
                   if i["sk"].startswith(CAT) and i.get("kind", "spend") != KIND_TRANSFER]
@@ -107,6 +123,11 @@ def plan_dedupe(items: list[dict]) -> DedupePlan:
                                    -txn_counts[c["categoryId"]], c["categoryId"]))
         keeper = copies[0]["categoryId"]
         plan.names[keeper] = copies[0]["name"]
+        plan.groups.append({
+            "name": copies[0]["name"],
+            "keep": _describe(copies[0], txn_counts),
+            "remove": [_describe(c, txn_counts) for c in copies[1:]],
+        })
         for dup in copies[1:]:
             plan.merges[dup["categoryId"]] = keeper
 
