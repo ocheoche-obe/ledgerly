@@ -185,7 +185,7 @@ _Seeded in Slice 1 (walking skeleton); grows per slice._
   rows; no-op on redelivered terminal imports), and the **SQS-triggered `categorizer`**
   (rule-first → batched Bedrock → correction-preserving updates; partial-batch-failure → DLQ).
   `backend/ops/` (not a Lambda, excluded from the asset): owner-run maintenance — the Plaid
-  Sandbox purge (ADR-015).
+  Sandbox purge (ADR-015) and the duplicate-category merge ([B-14]); both dry-run by default.
   `backend/eval/` (not a Lambda): the label/score accuracy harness A/Bing Sonnet 4.6 vs Haiku 4.5.
 - **`infra/` (CDK, Python)** — `LedgerlyStack` (per-stage `Ledgerly-dev`/`Ledgerly-prod`) =
   constructs: `Data` (DynamoDB single table + GSI1/GSI2, PITR), `Auth` (Cognito pool +

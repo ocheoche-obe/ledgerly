@@ -1,7 +1,7 @@
 # Ledgerly — Build-Time Backlog
 
 **Status:** Living document — append as things are noticed; triage as slices are planned
-**Version:** 0.9
+**Version:** 1.0
 **Created:** 2026-07-21
 
 ---
@@ -53,6 +53,7 @@ When an item is promoted or dropped, mark it Done/Dropped here with a pointer, d
 | B-9 | Local venvs drift *below* their manifests' own floors — local gates are weaker than CI | Slice 6 | process / tooling | 🆕 | a `make check` / bootstrap script, or a CI-parity note |
 | B-12 | Sign-in's second factor is an authenticator-app code only; offer email codes too | Slice 10 | UX / access | 🆕 | before anyone besides the owner gets an account |
 | B-13 | The site's CSP lets the browser talk to any S3 bucket, not just the upload bucket | Slice 10 review | security hardening | 🆕 | a slice that already touches the upload bucket |
+| B-14 | Starter categories could be seeded twice, so prod showed duplicates | Slice 10 live use | correctness / data-integrity | ✅ | **Fixed 2026-12-14** — fixed starter IDs; prod cleanup script waits for the owner |
 
 ---
 
@@ -444,10 +445,25 @@ prod (Plaid replaces it), leave S3 out of prod's CSP instead.
 
 ---
 
+### B-14 — Starter categories seeded twice on a first load ✅
+
+**Seen:** 2026-12-14, on prod: Housing, Transportation and other starters listed twice.
+**Cause:** the app's first load asks for categories and the dashboard summary at the same time,
+and both Lambdas call `list_categories`, which seeds the starter set when the profile's
+`startersSeeded` flag is missing. Each seed gave every starter a new ULID, so two seeds that
+overlapped wrote two full sets.
+**Fix:** starter categories now have fixed IDs (`starter-housing`, …) and each is written with
+`attribute_not_exists`, so any number of overlapping seeds write one set, and a late seed never
+overwrites a starter the owner has already renamed or archived.
+**Cleanup:** `backend/ops/dedupe_categories.py` merges existing duplicates (dry run by default;
+moves transactions, rules and budgets onto the kept copy, then deletes the extra). Running it on
+prod is the owner's call, after reading the dry run.
+
 ## Change log
 
 | Version | Date | Change |
 |---|---|---|
+| 1.0 | 2026-12-14 | [B-14] added and fixed: duplicate starter categories from overlapping first-load seeds; cleanup script for existing duplicates. |
 | 0.9 | 2026-12-02 | [B-13] added: the CSP's S3 `connect-src` is any bucket, not just the upload bucket; deferred because naming the bucket needs a fixed bucket name (CloudFormation cycle otherwise). Header version caught up from 0.7. |
 | 0.8 | 2026-12-01 | [B-12] added (Slice 10): email codes as a second sign-in factor before friends get accounts; SMS ruled out. |
 | 0.1 | 2026-07-21 | Backlog doc created (seeded B-1 account picker, B-2 txn pagination/window, B-3 frontend visual pass). Boundary vs. the plan's post-MVP parking lot + the triage flow defined. |

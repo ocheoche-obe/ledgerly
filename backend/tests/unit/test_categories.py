@@ -12,6 +12,7 @@ from core.categories import (
     new_category,
     next_sort_order,
     starter_categories,
+    starter_category_id,
     validate_status,
 )
 from core.ids import new_ulid
@@ -74,6 +75,17 @@ def test_starter_categories_are_ordered_and_active():
     assert all(c["status"] == STATUS_ACTIVE for c in starters)
     # Every starter gets a distinct ID.
     assert len({c["categoryId"] for c in starters}) == len(starters)
+
+
+def test_starter_ids_are_fixed_so_two_seeds_write_the_same_keys():
+    # Two first loads at once must produce the same keys; fresh IDs doubled every starter.
+    first = [c["categoryId"] for c in starter_categories()]
+    second = [c["categoryId"] for c in starter_categories()]
+    assert first == second
+    assert starter_category_id("Housing") == "starter-housing"
+    assert starter_category_id("Dining Out") == "starter-dining-out"
+    assert starter_category_id("Savings & Investments") == "starter-savings-investments"
+    assert "transfers" not in first  # never collides with the system Transfers category
 
 
 # --- status + view ---------------------------------------------------------------------
