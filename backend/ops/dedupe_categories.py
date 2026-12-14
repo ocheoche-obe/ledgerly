@@ -16,8 +16,9 @@ Safeguards, in order:
      directory (outside the repo). The table also has point-in-time recovery (35 days).
   5. Each duplicate is archived first, then its transactions, rules and budgets move, and it
      is deleted last, so a run that dies partway can simply be run again. Every write is
-     conditional on the item still being as it was read; if any item changed during the run,
-     the duplicates stay (archived) instead of being deleted, and the script says which.
+     conditional on the item still being as it was read. A duplicate is deleted only when a
+     fresh read shows nothing pointing at it and nothing was skipped; otherwise it stays
+     (archived), the script says which items, and running it again finishes the job.
 
 Find the sub: without ``--sub`` the script lists each partition that has duplicates (it reads
 category items only and changes nothing).
@@ -98,6 +99,11 @@ def _execute(table, sub: str, items: list[dict], plan) -> list[str]:
     by_sk = {i["sk"]: i for i in items}
     skipped: list[str] = []
 
+    def _delete_budget(sk: str) -> bool:  # only if the owner hasn't changed it since the read
+        return _conditional(lambda: table.delete_item(
+            Key={"pk": pk, "sk": sk}, ConditionExpression="amountCents = :a",
+            ExpressionAttributeValues={":a": by_sk[sk]["amountCents"]}))
+
     for sk in plan.categories:  # 1. archive: the categorizer stops filing into it
         if not _conditional(lambda sk=sk: table.update_item(
                 Key={"pk": pk, "sk": sk}, UpdateExpression="SET #s = :a",
@@ -124,14 +130,20 @@ def _execute(table, sub: str, items: list[dict], plan) -> list[str]:
                 Item=item, ConditionExpression="attribute_not_exists(sk)")):
             skipped.append(new)
             continue
-        table.delete_item(Key={"pk": pk, "sk": old})
+        if not _delete_budget(old):
+            skipped.append(old)
     for sk in plan.budget_drops:
-        table.delete_item(Key={"pk": pk, "sk": sk})
+        if not _delete_budget(sk):
+            skipped.append(sk)
 
-    if skipped:  # something changed underneath: keep the (archived) copies, nothing strands
-        return skipped
-    for sk in plan.categories:  # 4. the duplicate itself, last
-        table.delete_item(Key={"pk": pk, "sk": sk})
+    # 4. the duplicate itself, last, and only once nothing points at it any more: a
+    # categorizer run already in flight can still file a row into it after step 2.
+    after = _read_partition(table, sub)
+    pointing = {i.get("categoryId") for i in after if not i["sk"].startswith(CAT)}
+    for dup in sorted(plan.merges):
+        if dup in pointing or skipped:
+            continue  # keep it (archived) so a re-run can still merge what is left
+        table.delete_item(Key={"pk": pk, "sk": CAT + dup})
     return skipped
 
 
@@ -191,16 +203,22 @@ def main(argv: list[str] | None = None) -> int:
 
     skipped = _execute(table, args.sub, items, plan)
     after = _read_partition(table, args.sub)
-    remaining = plan_dedupe(after)
-    gone = set(plan.merges)
-    stranded = sorted(i["sk"] for i in after if i.get("categoryId") in gone)
-    print(f"Merged {len(plan.merges)} duplicate categories. Duplicates left: "
-          f"{len(remaining.merges)}; items still pointing at a removed copy: {len(stranded)}; "
-          f"skipped because they changed during the run: {len(skipped)}")
-    for sk in skipped + stranded:
+    try:
+        left = set(plan_dedupe(after).merges)
+    except DedupeBlockedError as err:  # a budget was set on a copy during the run
+        print(f"Check afterwards is blocked: {err}")
+        left = {c["sk"][len(CAT):] for c in after
+                if c["sk"].startswith(CAT) and c["sk"][len(CAT):] in plan.merges}
+    still_on = sorted(i["sk"] for i in after
+                      if i.get("categoryId") in left and not i["sk"].startswith(CAT))
+    print(f"Removed {len(set(plan.merges) - left)} of {len(plan.merges)} duplicate categories. "
+          f"Kept (archived) because something still uses them: {len(left)}; skipped because "
+          f"they changed during the run: {len(skipped)}")
+    for sk in skipped + still_on:
         print(f"  {sk}")
-    return 0 if not remaining.merges and not stranded and not skipped else 1
-
+    if left or skipped:
+        print("Run the dry run again: it plans what is left.")
+    return 0 if not left and not skipped else 1
 
 if __name__ == "__main__":
     sys.exit(main())

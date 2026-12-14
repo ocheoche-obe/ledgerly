@@ -4,7 +4,8 @@ A category is an owner-defined spending bucket. This module owns the *shape* and
 a category (validation, the new-category item, the owner-facing projection, the starter
 set); persistence lives in ``adapters/`` (architecture §5.2). Categories key as
 ``CAT#<ulid>`` (architecture §2.4); the ULID sorts by creation time, and ``sortOrder`` lets
-the owner reorder later.
+the owner reorder later. Starter categories are the exception: they key as
+``CAT#starter-<slug>``, a fixed ID, so two first loads that seed at once write one set ([B-14]).
 """
 from __future__ import annotations
 

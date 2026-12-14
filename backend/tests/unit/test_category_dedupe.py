@@ -89,6 +89,22 @@ def test_different_budgets_for_the_same_cycle_block_the_plan():
         plan_dedupe(items)
 
 
+def test_three_copies_with_the_same_budget_keep_one_budget():
+    items = [_cat("A", "Housing"), _cat("B", "Housing"), _cat("C", "Housing"),
+             _budget("M#2026-12", "B", 150000), _budget("M#2026-12", "C", 150000)]
+    plan = plan_dedupe(items)
+    assert plan.merges == {"B": "A", "C": "A"}
+    assert plan.budget_moves == [("BUDGET#M#2026-12#B", "BUDGET#M#2026-12#A")]
+    assert plan.budget_drops == ["BUDGET#M#2026-12#C"]
+
+
+def test_three_copies_with_different_budgets_block():
+    items = [_cat("A", "Housing"), _cat("B", "Housing"), _cat("C", "Housing"),
+             _budget("M#2026-12", "B", 150000), _budget("M#2026-12", "C", 1)]
+    with pytest.raises(DedupeBlockedError, match="Housing in M#2026-12"):
+        plan_dedupe(items)
+
+
 def test_no_duplicates_means_an_empty_plan():
     plan = plan_dedupe([_cat("A", "Housing"), _cat("B", "Groceries"), _txn("t", "A")])
     assert not plan.merges and not plan.transactions
@@ -174,3 +190,39 @@ def test_a_row_changed_mid_run_keeps_the_duplicate_instead_of_stranding_it(scrip
     rows = _rows(table)
     assert rows["CAT#A-HOUSING"]["status"] == "archived"  # kept, not deleted
     assert rows["TXN#2026-12-01#t3"]["categoryId"] == "A-GROC"  # owner's edit stands
+
+
+def test_a_row_filed_into_the_duplicate_after_its_move_keeps_the_duplicate(script, tmp_path):
+    module, table = script
+    items = list(_rows(table).values())
+    plan = plan_dedupe(items)
+    real_read = module._read_partition
+
+    def read_after_a_late_categorizer_write(t, sub):
+        # A categorizer run already in flight files a new row into the archived copy.
+        t.put_item(Item={"pk": PK, **_txn("late", "A-HOUSING", "2026-12-09")})
+        return real_read(t, sub)
+
+    module._read_partition = read_after_a_late_categorizer_write
+    try:
+        assert module._execute(table, SUB, items, plan) == []
+    finally:
+        module._read_partition = real_read
+    rows = _rows(table)
+    assert rows["CAT#A-HOUSING"]["status"] == "archived"  # kept: something still uses it
+    again = plan_dedupe(list(rows.values()))
+    assert again.merges == {"A-HOUSING": "B-HOUSING"}
+    assert again.transactions == ["TXN#2026-12-09#late"]  # a re-run picks it up
+
+
+def test_a_budget_changed_mid_run_is_not_deleted(script):
+    module, table = script
+    items = list(_rows(table).values())
+    plan = plan_dedupe(items)
+    table.update_item(Key={"pk": PK, "sk": "BUDGET#M#2026-11#A-HOUSING"},
+                      UpdateExpression="SET amountCents = :a",
+                      ExpressionAttributeValues={":a": 99})
+    assert module._execute(table, SUB, items, plan) == ["BUDGET#M#2026-11#A-HOUSING"]
+    rows = _rows(table)
+    assert rows["BUDGET#M#2026-11#A-HOUSING"]["amountCents"] == 99
+    assert rows["CAT#A-HOUSING"]["status"] == "archived"

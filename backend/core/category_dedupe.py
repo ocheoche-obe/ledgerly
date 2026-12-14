@@ -19,7 +19,8 @@ the lowest ID. Every other copy is a duplicate, and for each the plan:
 
 The kept copy's name, status and order are left as they are. A budget on both copies for the
 same cycle with *different* amounts blocks the plan: which amount is right is the owner's
-call, not a script's.
+call, not a script's. Two copies with the *same* amount for a cycle are not a conflict: one
+budget moves (or stays on the kept copy) and the other is dropped.
 """
 from __future__ import annotations
 
@@ -113,8 +114,9 @@ def plan_dedupe(items: list[dict]) -> DedupePlan:
         return plan
 
     budgets = {i["sk"]: i for i in items if i["sk"].startswith(BUDGET)}
+    moving: dict[str, int] = {}  # target key -> amount already planned onto it
     conflicts: list[str] = []
-    for item in items:
+    for item in sorted(items, key=lambda i: i["sk"]):
         sk, cat_id = item["sk"], item.get("categoryId")
         if cat_id not in plan.merges:
             continue
@@ -126,20 +128,20 @@ def plan_dedupe(items: list[dict]) -> DedupePlan:
         elif sk.startswith(BUDGET):
             cycle = _budget_cycle(sk, cat_id)
             target = f"{BUDGET}{cycle}#{keeper}"
-            existing = budgets.get(target)
+            amount = int(item["amountCents"])
+            existing = (int(budgets[target]["amountCents"]) if target in budgets
+                        else moving.get(target))
             if existing is None:
                 plan.budget_moves.append((sk, target))
-            elif int(existing["amountCents"]) == int(item["amountCents"]):
+                moving[target] = amount
+            elif existing == amount:
                 plan.budget_drops.append(sk)
             else:
                 conflicts.append(f"{plan.names[keeper]} in {cycle}")
-    # Two duplicates of one name, both budgeted for a cycle the keeper has no budget for.
-    targets = Counter(t for _, t in plan.budget_moves)
-    conflicts += [t for t, n in targets.items() if n > 1]
     if conflicts:
         raise DedupeBlockedError(
-            "the duplicate and the kept copy have different budgets for "
-            + ", ".join(sorted(conflicts))
+            "two copies of a category have different budgets for "
+            + ", ".join(sorted(set(conflicts)))
             + ". Clear one of them in the app, then run this again.")
     plan.transactions.sort()
     plan.rules.sort()
