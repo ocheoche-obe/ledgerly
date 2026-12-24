@@ -19,9 +19,9 @@ PARTITION = [
     {"sk": "PROFILE"},
     {"sk": "CAT#01GROC", "name": "Groceries"},
     {"sk": "BUDGET#M#2026-07#01GROC"},
-    # The owner's real Chase CSV rows: no source attribute at all, or source=csv.
+    # The owner's CSV-imported rows: no source attribute at all, or source=csv.
     {"sk": "TXN#2026-07-02#01CSV1", "txnId": "01CSV1", "date": "2026-07-02",
-     "accountId": "chase-5980"},
+     "accountId": "chase-1234"},
     {"sk": "TXN#2026-07-03#01CSV2", "txnId": "01CSV2", "date": "2026-07-03", "source": "csv"},
     {"sk": "IMPORT#01CSVIMP", "source": "csv"},
     {"sk": "FILE#abc"},

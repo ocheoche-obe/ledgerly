@@ -60,7 +60,7 @@ def _seed_txn(txn_id, *, date, sub="s1", status="uncategorized"):
     dynamo._table.put_item(Item={
         "pk": f"USER#{sub}", "sk": f"TXN#{date}#{txn_id}", "type": "TXN",
         "txnId": txn_id, "date": date, "amountCents": -1234, "direction": "debit",
-        "balanceCents": 100000, "accountId": "chase-5980", "descriptionRaw": "SAFEWAY",
+        "balanceCents": 100000, "accountId": "chase-1234", "descriptionRaw": "SAFEWAY",
         "merchantNormalized": "safeway", "categoryId": None, "categoryStatus": status,
         "needsReview": False, "importId": "01IMP",
     })
@@ -99,14 +99,14 @@ def _body(res):
 def test_post_imports_returns_presigned_url_and_pending_record(handlers):
     imports, _ = handlers
     res = imports.handler(
-        _event("POST", body={"filename": "Chase5980.csv", "accountLabel": "Chase ...5980"}), None
+        _event("POST", body={"filename": "Chase1234.csv", "accountLabel": "Chase ...1234"}), None
     )
     assert res["statusCode"] == 201
     body = _body(res)
     assert body["importId"]
     assert body["uploadUrl"].startswith("https://")
     assert body["status"] == "pending"
-    assert body["accountLabel"] == "Chase ...5980"
+    assert body["accountLabel"] == "Chase ...1234"
 
 
 def test_post_imports_requires_filename(handlers):

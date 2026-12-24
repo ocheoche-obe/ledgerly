@@ -4,7 +4,7 @@ Ingest is a *pluggable source abstraction* (FR-2.3): each bank/export format has
 registered under a format key, and callers select one (or let :func:`detect_format` sniff
 the header). CSV is the first source; a live source (Plaid) can be added later behind the
 same seam without touching the importer or anything downstream. This slice ships one parser:
-Chase checking exports (the owner's bank).
+Chase checking exports.
 
 A parser turns raw file text into two lists — normalized transactions and per-row errors —
 and *never raises on a bad row* (FR-2.5): a malformed row is counted and reported, it does
@@ -45,7 +45,7 @@ def file_sha256(data: bytes) -> str:
 
 
 def _to_cents(value: str) -> int:
-    """'-9.76' → -976, '744.00' → 74400. Decimal (not float) so cents are exact."""
+    """'-9.76' → -976, '800.00' → 80000. Decimal (not float) so cents are exact."""
     try:
         return int((Decimal(value.strip()) * 100).to_integral_value())
     except (InvalidOperation, AttributeError) as err:

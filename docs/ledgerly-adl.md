@@ -597,16 +597,16 @@ The architecture (§2.4) fixes dedupe as *key-equality* on a content-derived nat
 `txnId = sha256(accountId · date · amountCents · rawDescription)[:16]` — because bank CSVs
 carry **no stable per-transaction identifier**. Two exports of the same posted transaction
 therefore produce the same `txnId` and the conditional put makes the second a no-op. Clean —
-until the owner's real Chase checking export was examined.
+until a real checking export was examined.
 
 Real exports contain **legitimately distinct transactions that are identical** across
 `date`, `amountCents`, and `rawDescription`:
 
-- three `TST* MIRRA VR BELLEVUE` charges of `-$31.76`, all posted `06/29/2026`;
-- numerous `-$3.00` `MTA*NYCT PAYGO` subway rides posted on the same day.
+- three charges of the same amount from one merchant, all posted on the same day;
+- numerous identical transit fares posted on one day.
 
 Under the §2.4 key these collapse to one `txnId`, so an import would **silently drop** the
-2nd and 3rd MIRRA charge and every duplicate subway ride — under-counting real spend on
+2nd and 3rd charge and every repeated fare — under-counting real spend on
 exactly the small, repeated purchases a budgeting app must get right. This is a correctness
 bug, not an edge case, and it is invisible (the import summary would report the dropped rows
 as "duplicates").
@@ -614,8 +614,8 @@ as "duplicates").
 The export does carry one field that distinguishes these rows: the running **`Balance`**
 after each posting. Balance is a historical fact — the balance after a given posted
 transaction never changes — so it is **stable across re-exports and overlapping exports**,
-the property FR-2.2 depends on, while differing between same-day identical charges (the three
-MIRRA rows show 3285.11 / 3316.87 / 3348.63).
+the property FR-2.2 depends on, while differing between same-day identical charges (each of the
+three rows above shows a different balance).
 
 ### Decision
 
@@ -639,7 +639,7 @@ the same slice (doc bumped, no other design change).
   signal to the owner. A budgeting app cannot quietly lose transactions.
 - **Within-file occurrence index** — append an ordinal (`:0`, `:1`, `:2`) to disambiguate
   identical rows within a file. Rejected: not stable across overlapping exports — if one
-  export starts mid-day and includes only two of the three MIRRA charges, the ordinals shift
+  export starts mid-day and includes only two of the three charges, the ordinals shift
   and dedupe against the full export breaks, reintroducing duplicates (violates FR-2.2).
 - **Require a bank-provided transaction ID** — not available in Chase CSV exports (and the
   point of FR-2.3's source abstraction is to tolerate thin sources). Deferred to if/when a
@@ -671,12 +671,12 @@ the same slice (doc bumped, no other design change).
 `accountId` is part of the transaction natural key (ADR-012, architecture §2.4) and FR-2.1
 requires the account be "identifiable per file at upload time." A bank CSV's *rows* do not
 name the account; the identity lives outside the row data — in the owner's knowledge of which
-account they exported. Chase encodes it in the **filename** (`Chase5980_Activity_...csv`,
-where `5980` is the account's last four). The question is how Ledgerly obtains `accountId`:
+account they exported. Chase encodes it in the **filename** (`Chase1234_Activity_...csv`,
+where `1234` is the account's last four). The question is how Ledgerly obtains `accountId`:
 infer it, or have the owner state it.
 
 Because `accountId` feeds the dedupe key, it must be **consistent across every export of the
-same account** — if the same account is labelled `chase-5980` in one import and `chase` in
+same account** — if the same account is labelled `chase-1234` in one import and `chase` in
 another, dedupe silently fails and duplicates accumulate. So whatever supplies it must be
 stable and owner-visible, not a guess buried in the parser.
 
@@ -686,10 +686,10 @@ The account identity is a **first-class upload parameter, confirmed by the owner
 
 - `POST /imports` accepts an `accountLabel` alongside the filename; it is stored on the
   `IMPORT#` item and copied onto every `TXN#` the file produces.
-- The upload UI **pre-fills** `accountLabel` by parsing the filename (`Chase5980...` →
-  `Chase ...5980`), and the owner can confirm or edit it before uploading.
+- The upload UI **pre-fills** `accountLabel` by parsing the filename (`Chase1234...` →
+  `Chase ...1234`), and the owner can confirm or edit it before uploading.
 - `accountId` (the natural-key component) is the normalized form of that label
-  (lower-kebab, e.g. `chase-5980`), computed in `core/` so it is deterministic and unit-tested.
+  (lower-kebab, e.g. `chase-1234`), computed in `core/` so it is deterministic and unit-tested.
 
 Identity is thus owner-asserted at upload, with filename parsing as a convenience default —
 never a silent inference the owner can't see or correct.
@@ -857,7 +857,7 @@ Plaid pricing against the ceiling** (NFR-1.1's own rule).
   Agents still never fetch secret *values* into context.
 - **New egress** to `sandbox.plaid.com`: transaction data now leaves AWS to a third party, the
   minimum the feature requires (NFR-4.6).
-- **Sandbox data lands in the `dev` table next to the 153 real Chase rows** and will show up in
+- **Sandbox data lands in the `dev` table next to the 153 real rows** and will show up in
   dashboard totals. Every Plaid row is tagged with its source and Plaid environment so it can be
   purged by query before any Production Item is linked.
 - **Dashboard figures are no longer all final.** `core/budgets.summarize` gains a pending
@@ -892,7 +892,7 @@ The first live Plaid Sandbox sync surfaced two problems ADR-014 had not decided.
    Income and netted spend down. The same payment also leaves checking, so once both sides are
    synced it would be counted twice. A credit-card payment from checking has the same shape.
 2. **Sandbox rows were mixing with the owner's real rows.** ADR-014 accepted Sandbox data in the
-   `dev` table next to the 153 real Chase rows, tagged for a later purge. In practice it put fake
+   `dev` table next to the 153 real rows, tagged for a later purge. In practice it put fake
    money into the owner's real cycle totals during the very slice meant to evaluate them.
 
 ### Decision
@@ -940,7 +940,7 @@ on the owner's approval of the `prod` deploy gate.
 
 ### Context
 
-The owner wants to manage real money in Ledgerly, which means linking real banks (Chase first).
+The owner wants to manage real money in Ledgerly, which means linking real banks.
 ADR-014 kept Plaid on Sandbox and dev only, and said **no Production Item may be created until a
 follow-up ADR records verified Plaid pricing against the $10/month ceiling (NFR-1.1)**. This is
 that ADR.

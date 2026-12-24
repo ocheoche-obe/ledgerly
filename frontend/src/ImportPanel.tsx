@@ -90,7 +90,7 @@ export function ImportPanel({
           <span style={styles.label}>Account</span>
           <input
             style={styles.input}
-            placeholder="e.g. Chase …5980"
+            placeholder="e.g. Chase …1234"
             value={accountLabel}
             aria-label="Account label"
             onChange={(e) => setAccountLabel(e.target.value)}

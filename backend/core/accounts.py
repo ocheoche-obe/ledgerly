@@ -14,7 +14,7 @@ import re
 MAX_LABEL_LEN = 60
 
 # Normalization for the key component: lowercase, keep alphanumerics, everything else → a
-# single hyphen, trimmed. "Chase ...5980" → "chase-5980"; stable and URL/key-safe.
+# single hyphen, trimmed. "Chase ...1234" → "chase-1234"; stable and URL/key-safe.
 _NON_ALNUM = re.compile(r"[^a-z0-9]+")
 
 

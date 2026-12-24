@@ -135,7 +135,7 @@ Always as the **dev Sandbox user** (`…+sandbox@gmail.com`), never the owner's 
 Dry run 2026-11-15 (read-only) on the owner's partition: **701 items**, fingerprint
 `d703a6664435`, selected — 349 Sandbox
 transactions, 349 `PLAIDTXN#` pointers, 3 Plaid sync imports, dated 2026-08-21 → 2026-11-15;
-0 Plaid-looking items left alone. Kept: 153 Chase CSV rows (Jun–Jul), 8 Slice-5 smoke rows
+0 Plaid-looking items left alone. Kept: 153 CSV rows (Jun–Jul), 8 Slice-5 smoke rows
 (Aug), 15 categories, 4 CSV imports, the profile. PITR is enabled (35 days) and is the undo.
 
 1. Owner: deploy `Ledgerly-dev` from the PR branch. This creates the Sandbox user; Cognito

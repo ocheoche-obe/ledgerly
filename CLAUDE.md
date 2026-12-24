@@ -358,7 +358,7 @@ dashboard with a real design pass · [B-6] infra pins. 216 backend + 19 frontend
   site.** The categorizer independently skips anything not `uncategorized` (that skip is what
   makes redelivery free), so filtering at enqueue would have been silently undone by the consumer.
 
-**Dev data as of 2026-08-07:** 153 real uncategorized txns (`chase-5980`: 59 June, 94 July) · 8
+**Dev data as of 2026-08-07:** 153 real uncategorized txns (one checking account: 59 June, 94 July) · 8
 categorized synthetic (`slice5-smoke-checking`, Aug 1–2) · 15 categories · **0 budgets**. The
 profile cadence was reverted to monthly-only (a stray biweekly entry from a Slice-3 smoke test was
 removed by direct item edit; prior value `[{monthly, 2026-07-01}, {biweekly, anchor 2026-07-24,
@@ -402,7 +402,7 @@ review queue, along with the ⚠ above (the comparison is inclusive, so 0.80 exa
 - Prior: Slice 4 — presigned CSV upload → S3 → import Lambda → transactions,
   FR-2.1–2.5. New `IngestConstruct` (upload bucket + S3-triggered importer);
   `core/csv_normalize.py` format-keyed parser (Chase checking); three-level idempotency
-  (file hash / row natural key / S3 redelivery). Two ADRs from the owner's real Chase
+  (file hash / row natural key / S3 redelivery). Two ADRs from the owner's real
   exports: **ADR-012** (natural key includes `balanceCents` so legit same-day/-amount/
   -merchant charges aren't collapsed) + **ADR-013** (owner-confirmed account label at upload).
   Architecture → v1.4. 124 backend + 13 frontend tests; ruff clean. Everything lands

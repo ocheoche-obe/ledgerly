@@ -64,7 +64,7 @@ def _categories(handler):
     return dynamo.list_categories(SUB)
 
 
-def _seed_txn(txn_id, *, date, amount_cents, category_id=None, account_id="chase-5980",
+def _seed_txn(txn_id, *, date, amount_cents, category_id=None, account_id="chase-1234",
               account_type=None):
     dynamo = importlib.import_module("adapters.dynamo")
     dynamo._table.put_item(Item={

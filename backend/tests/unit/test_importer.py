@@ -43,9 +43,9 @@ FILE_B = "\n".join([
 # malformed row that must be counted, not fatal.
 FILE_MIXED = "\n".join([
     HEADER,
-    'DEBIT,06/29/2026,"MIRRA VR         06/29",-31.76,DEBIT_CARD,3285.11,,',
-    'DEBIT,06/29/2026,"MIRRA VR         06/29",-31.76,DEBIT_CARD,3316.87,,',
-    'DEBIT,06/29/2026,"MIRRA VR         06/29",-31.76,DEBIT_CARD,3348.63,,',
+    'DEBIT,06/29/2026,"SAMPLE ARCADE         06/29",-12.50,DEBIT_CARD,100.00,,',
+    'DEBIT,06/29/2026,"SAMPLE ARCADE         06/29",-12.50,DEBIT_CARD,112.50,,',
+    'DEBIT,06/29/2026,"SAMPLE ARCADE         06/29",-12.50,DEBIT_CARD,125.00,,',
     'DEBIT,99/99/2026,"BROKEN ROW",-1.00,DEBIT_CARD,1.00,,',
 ]) + "\n"
 
@@ -105,7 +105,7 @@ class _Env:
                 msgs.append(_json.loads(m["Body"]))
                 sqs.delete_message(QueueUrl=self.queue_url, ReceiptHandle=m["ReceiptHandle"])
 
-    def start_import(self, sub, content, *, account_label="Chase 5980", import_id=None):
+    def start_import(self, sub, content, *, account_label="Chase 1234", import_id=None):
         """Create an import record, put the object in S3, and return (import_id, event)."""
         from core.accounts import normalize_account_id
         from core.ids import new_ulid
@@ -162,7 +162,7 @@ def test_overlapping_exports_dedupe(env):
 
 def test_identical_charges_all_kept_and_malformed_counted(env):
     view = env.run("sub-1", FILE_MIXED)
-    assert view["added"] == 3         # three distinct MIRRA charges retained (ADR-012)
+    assert view["added"] == 3         # three distinct identical-looking charges retained (ADR-012)
     assert view["failed"] == 1        # the broken date row counted, not fatal
     assert view["status"] == "complete"
     assert len(view["errors"]) == 1
