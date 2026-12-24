@@ -62,13 +62,14 @@ When an item is promoted or dropped, mark it Done/Dropped here with a pointer, d
 **Noticed:** Slice 4 smoke test (owner). **Type:** UX / data-integrity.
 
 The import screen's **Account** field is free text, pre-filled from the filename
-(`Chase5980_Activity…` → `Chase …5980`) and normalized server-side to an `accountId`
-(`chase-5980`) that is **part of the transaction dedupe key** (ADR-012). There is no place in
+(`Chase1234_Activity…` → `Chase …1234`) and normalized server-side to an `accountId`
+(`chase-1234`) that is **part of the transaction dedupe key** (ADR-012). There is no place in
 the app to define/manage accounts — it's just this one editable box.
 
 **Why it matters:** because `accountId` is a key component, editing the field *inconsistently*
-silently corrupts dedupe. Editing the descriptive part is safe (`Chase …5980` / `Chase 5980` /
-`Chase Checking 5980` all normalize to `chase-5980`), but **dropping the account number**
+silently corrupts dedupe. Changing only punctuation, spacing or case is safe (`Chase …1234` /
+`chase 1234` both normalize to `chase-1234`), but adding a word (`Chase Checking 1234` →
+`chase-checking-1234`) or **dropping the account number**
 (→ `Chase` → `chase`) creates a *different* account: prior transactions no longer dedupe (they
 re-import as new) and history splits across two `accountId`s. ADR-013 anticipated exactly this
 ("owner responsibility… promoting `accountLabel` to a first-class Account entity with a picker
@@ -223,7 +224,7 @@ The importer enqueues only the rows it **newly added** (`enqueue_categorization(
 That is correct for its job, but it means categorization can only ever happen *at import time*.
 There is no path to categorize a transaction that already exists.
 
-Dev currently holds **153 real transactions** from the owner's Slice-4 Chase imports, every one
+Dev currently holds **153 real transactions** from the owner's Slice-4 CSV imports, every one
 at `categoryStatus: "uncategorized"`. They were imported before the categorizer existed, so they
 were never enqueued — and re-uploading the same file cannot fix it, because file-hash and row
 natural-key idempotency (ADR-012) mean a re-import adds **0 rows** and therefore enqueues **0**.

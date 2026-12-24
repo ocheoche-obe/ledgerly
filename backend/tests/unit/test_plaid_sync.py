@@ -547,7 +547,7 @@ def test_csv_rows_are_untouched_by_a_plaid_sync(env):
 
     csv_row = {"type": "TXN", "txnId": "0123456789abcdef", "date": "2026-11-10",
                "amountCents": -500, "direction": "debit", "balanceCents": 1000,
-               "accountId": "chase-5980", "descriptionRaw": "X", "merchantNormalized": "x",
+               "accountId": "chase-1234", "descriptionRaw": "X", "merchantNormalized": "x",
                "sourceType": "DEBIT_CARD", "raw": {}}
     env.dynamo.put_transaction(SUB, to_item(csv_row, import_id="csv-import"))
     env.link()

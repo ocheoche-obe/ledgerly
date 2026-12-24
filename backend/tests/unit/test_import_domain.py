@@ -18,7 +18,7 @@ from core.transactions import STATUS_UNCATEGORIZED, to_item, txn_sk, txn_view
 @pytest.mark.parametrize(
     "label, expected",
     [
-        ("Chase ...5980", "chase-5980"),
+        ("Chase ...1234", "chase-1234"),
         ("  Chase   Checking  ", "chase-checking"),
         ("Amex Gold #1234", "amex-gold-1234"),
     ],
@@ -28,7 +28,7 @@ def test_normalize_account_id(label, expected):
 
 
 def test_normalize_account_id_is_stable():
-    assert normalize_account_id("Chase ...5980") == normalize_account_id("chase 5980")
+    assert normalize_account_id("Chase ...1234") == normalize_account_id("chase 1234")
 
 
 @pytest.mark.parametrize("bad", ["", "   ", "\t"])
@@ -46,13 +46,13 @@ def test_normalize_account_id_rejects_punctuation_only():
 
 def test_new_import_starts_pending_with_zero_counts():
     item = new_import(
-        "01JIMP", filename="Chase5980.csv", account_label="Chase ...5980",
-        account_id="chase-5980", created_at="2026-07-19T12:00:00Z",
+        "01JIMP", filename="Chase1234.csv", account_label="Chase ...1234",
+        account_id="chase-1234", created_at="2026-07-19T12:00:00Z",
     )
     assert item["status"] == STATUS_PENDING
     assert item["added"] == item["duplicate"] == item["failed"] == 0
-    assert item["accountLabel"] == "Chase ...5980"
-    assert item["accountId"] == "chase-5980"
+    assert item["accountLabel"] == "Chase ...1234"
+    assert item["accountId"] == "chase-1234"
 
 
 def test_import_view_marks_done_only_on_terminal_status():
@@ -86,10 +86,10 @@ def test_txn_sk_is_date_ordered():
 
 def test_to_item_defaults_to_uncategorized_and_carries_import_id():
     normalized = {
-        "type": "TXN", "txnId": "abc", "date": "2026-07-03", "amountCents": -675,
-        "direction": "debit", "balanceCents": 123256, "accountId": "chase-5980",
+        "type": "TXN", "txnId": "abc", "date": "2026-07-03", "amountCents": -425,
+        "direction": "debit", "balanceCents": 50050, "accountId": "chase-1234",
         "descriptionRaw": "COFFEE", "merchantNormalized": "coffee", "sourceType": "DEBIT_CARD",
-        "raw": {"Amount": "-6.75"},
+        "raw": {"Amount": "-4.25"},
     }
     item = to_item(normalized, import_id="01JIMP")
     assert item["categoryStatus"] == STATUS_UNCATEGORIZED
@@ -105,12 +105,12 @@ def test_txn_view_drops_raw_and_coerces_numbers():
 
     item = {
         "pk": "USER#s", "sk": "TXN#2026-07-03#abc", "txnId": "abc", "date": "2026-07-03",
-        "amountCents": Decimal(-675), "direction": "debit", "balanceCents": Decimal(123256),
-        "accountId": "chase-5980", "descriptionRaw": "COFFEE", "merchantNormalized": "coffee",
+        "amountCents": Decimal(-425), "direction": "debit", "balanceCents": Decimal(50050),
+        "accountId": "chase-1234", "descriptionRaw": "COFFEE", "merchantNormalized": "coffee",
         "categoryId": None, "categoryStatus": "uncategorized", "importId": "01JIMP",
-        "raw": {"Amount": "-6.75"},
+        "raw": {"Amount": "-4.25"},
     }
     view = txn_view(item)
-    assert isinstance(view["amountCents"], int) and view["amountCents"] == -675
+    assert isinstance(view["amountCents"], int) and view["amountCents"] == -425
     assert isinstance(view["balanceCents"], int)
     assert "raw" not in view and "pk" not in view and "sk" not in view

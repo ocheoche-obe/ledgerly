@@ -1,5 +1,5 @@
 {
-  "_comment": "SYNTHETIC template — not real transactions. Replace with an anonymized-enough sample of the owner's real Chase exports, label each trueCategoryId (use `label` to draft, then confirm), and run `score`. categoryIds here are illustrative.",
+  "_comment": "SYNTHETIC template — not real transactions. Replace with an anonymized-enough sample of the owner's real exports, label each trueCategoryId (use `label` to draft, then confirm), and run `score`. categoryIds here are illustrative.",
   "categories": [
     { "categoryId": "01CATGROCERIES", "name": "Groceries" },
     { "categoryId": "01CATDINING", "name": "Dining Out" },

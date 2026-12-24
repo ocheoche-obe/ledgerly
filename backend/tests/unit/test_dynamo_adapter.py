@@ -194,8 +194,8 @@ def test_update_cadence_creates_profile_if_missing(dynamo):
 
 def _new_import(dynamo, sub, import_id, created_at):
     return dynamo.create_import(
-        sub, import_id, filename="f.csv", account_label="Chase 5980",
-        account_id="chase-5980", object_key=f"{sub}/{import_id}.csv", created_at=created_at,
+        sub, import_id, filename="f.csv", account_label="Chase 1234",
+        account_id="chase-1234", object_key=f"{sub}/{import_id}.csv", created_at=created_at,
     )
 
 
@@ -230,8 +230,8 @@ def test_claim_file_resumes_same_import(dynamo):
 
 def test_put_transaction_is_idempotent(dynamo):
     body = {
-        "type": "TXN", "txnId": "abc123", "date": "2026-07-03", "amountCents": -675,
-        "direction": "debit", "balanceCents": 123256, "accountId": "chase-5980",
+        "type": "TXN", "txnId": "abc123", "date": "2026-07-03", "amountCents": -425,
+        "direction": "debit", "balanceCents": 50050, "accountId": "chase-1234",
         "descriptionRaw": "COFFEE", "merchantNormalized": "coffee", "importId": "imp-1",
         "categoryStatus": "uncategorized",
     }

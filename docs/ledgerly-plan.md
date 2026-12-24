@@ -143,7 +143,7 @@ slice roadmap below (slices 1–8, owner-approved 2026-07-13). Next: Slice 1 via
     single table + GSI1/GSI2 (PITR on); Cognito pool + Hosted-UI domain + PKCE client +
     seeded owner user; HTTP API + JWT authorizer + `GET /settings` Lambda (least-privilege,
     table-scoped); private S3 + CloudFront (OAC) serving the SPA + runtime `config.json`;
-    AWS Budgets alarm. Site: `dbe60z416ty5t.cloudfront.net`.
+    AWS Budgets alarm. Site: the stack's CloudFront URL output.
   - **Layout decision:** kept `backend/core/` AWS-free (the doc's stronger principle) by
     putting the DynamoDB adapter in `backend/adapters/` rather than `core/repo/`.
     Architecture §5.2 corrected + bumped to v1.2 (no design change).
@@ -208,7 +208,7 @@ slice roadmap below (slices 1–8, owner-approved 2026-07-13). Next: Slice 1 via
     dropped `--passWithNoTests`. This is the runtime coverage the React 19 / TS 7 / Vite 8 /
     vitest 4 Dependabot wave lacked.
   - **`prod` stack now exists** (`CREATE_COMPLETE`, deletion + termination protection on):
-    site `dbsk8bv05ju9b.cloudfront.net`, API `moar0no8ed`. First prod deploy seeded the
+    site and API addresses are in the stack's outputs. First prod deploy seeded the
     owner Cognito user (temp password emailed) — real prod login is a Slice 8 concern.
   - **Gotchas:** (1) moto adapter test hit `NoRegionError` in CI (no ambient AWS region;
     the Lambda runtime always sets `AWS_REGION`) → fixture pins region + dummy creds.
@@ -283,11 +283,11 @@ slice roadmap below (slices 1–8, owner-approved 2026-07-13). Next: Slice 1 via
 - **Scope out:** categorization (Slice 5 — everything lands `Uncategorized` this slice);
   filters/search (Slice 7).
 - **⚠ Open decisions (resolved at slice start):** the owner provided **two overlapping
-  Chase checking exports** (`Chase5980_Activity_*`; the second a month-to-date subset).
+  checking exports** (the second a month-to-date subset).
   Only one bank/format is in play, so one parser this slice. Two data-model decisions
   surfaced from the real exports and became ADRs before code: **ADR-012** (transaction
   natural key includes `balanceCents` — the real exports contain legitimately-distinct
-  same-day/-amount/-merchant charges, e.g. 3× `MIRRA VR` at −$31.76 on 06/29, that the
+  same-day/-amount/-merchant charges, e.g. three identical purchases on one day, that the
   §2.4 key would have silently collapsed; balance is stable per posted txn so FR-2.2
   holds) and **ADR-013** (account identity is an owner-confirmed `accountLabel` at upload,
   pre-filled from the filename).
@@ -435,12 +435,14 @@ slice roadmap below (slices 1–8, owner-approved 2026-07-13). Next: Slice 1 via
   |---|---|---|
   | NETFLIX.COM | Subscriptions | 0.99 |
   | PAYROLL DEPOSIT ACME CORP | Income | 0.99 |
-  | SEATTLE CITY LIGHT | Utilities | 0.99 |
+  | CITY UTILITY | Utilities | 0.99 |
   | CHIPOTLE | Dining Out | 0.98 |
   | SAFEWAY | Groceries | 0.97 |
   | SHELL OIL | Transportation | 0.95 |
   | AMAZON MKTPL | Shopping | 0.85 |
   | WALGREENS | Health | 0.80 |
+
+  (Merchant names are generic examples; the confidences are as measured.)
 
   The model is *least* confident exactly where a human would be: Amazon (sells everything) and
   Walgreens (Health vs Shopping). That is early evidence the 0.8 threshold is in a sensible
@@ -514,7 +516,7 @@ slice roadmap below (slices 1–8, owner-approved 2026-07-13). Next: Slice 1 via
 
 #### Dev-data reality, surveyed at slice start (2026-08-07)
 
-The dev table holds **153 uncategorized real transactions** (`chase-5980`: 59 in 2026-06,
+The dev table holds **153 uncategorized real transactions** (one checking account: 59 in 2026-06,
 94 in 2026-07) and the **8 auto-categorized synthetic rows** (`slice5-smoke-checking`,
 2026-08-01/02). **No `BUDGET#` items exist at all.** Two consequences that shape the build order:
 
@@ -739,7 +741,7 @@ The dev table holds **153 uncategorized real transactions** (`chase-5980`: 59 in
 | 0.6 | 2026-07-15 | Slice 2 ✅ deployed (OIDC deploy pipeline + prod promotion). ADR-011 added. `Ledgerly-cicd` + `Ledgerly-prod` stacks created; reusable `checks.yml`; moto + vitest tests close the Dependabot-wave coverage gap. Both exit criteria verified end-to-end (dev auto-deploy, prod on manual approval) |
 | 0.7 | 2026-07-17 | Slice 3 🔨 code-complete, PR open (categories CRUD + settings cadence UI + `core/cycles.py` engine, 69 backend/5 frontend tests). Deploy via pipeline on merge (Option A — no workstation deploy), so deploy/smoke-test exit criteria stay open until then. `/code-review medium` trialled and adopted as advisory step 3 of `/wrap-slice`. No new ADR (design covered by architecture §2.4/§2.6) |
 | 0.8 | 2026-07-19 | Slice 3 ✅ deployed (dev + prod via pipeline on merge of #21). All exit criteria met: owner smoke-tested dev, unauth/bad-token → 401 verified. Next: Slice 4 — CSV import (needs owner's sample bank CSVs at start) |
-| 0.9 | 2026-07-19 | Slice 4 🔨 code-complete: CSV import end-to-end (presigned upload → S3 → import Lambda → transactions), FR-2.1–2.5. ADR-012 (natural key incl. balance) + ADR-013 (account label at upload) recorded from the owner's real Chase exports; architecture → v1.4. New `IngestConstruct`; 124 backend + 13 frontend tests. Deploy + live smoke-test via pipeline on merge (Option A) — those exit criteria stay open until then |
+| 0.9 | 2026-07-19 | Slice 4 🔨 code-complete: CSV import end-to-end (presigned upload → S3 → import Lambda → transactions), FR-2.1–2.5. ADR-012 (natural key incl. balance) + ADR-013 (account label at upload) recorded from the owner's real exports; architecture → v1.4. New `IngestConstruct`; 124 backend + 13 frontend tests. Deploy + live smoke-test via pipeline on merge (Option A) — those exit criteria stay open until then |
 | 1.0 | 2026-07-21 | Slice 4 ✅ deployed (PR #23 merged); owner smoke-tested live — same-file re-upload 0 added, overlapping export only new rows added (FR-2.2 confirmed end-to-end). All exit criteria met. `ledgerly-backlog.md` introduced (build-time observation inbox); B-1 (account picker, from the smoke test), B-2 (txn pagination/window), B-3 (frontend visual pass) seeded. Next: Slice 5 — AI categorization pipeline + eval harness |
 | 1.3 | 2026-08-07 | Slice 6 🔨 code-complete: [B-7] `POST /transactions/recategorize` (uncategorized-only by default, `includeCategorized` → a `force` flag the *categorizer* honours, since its own replay-skip would otherwise ignore re-runs); budgets per category per cycle (AP 4/5) + `GET /cycles/{cycleRef}/summary` (AP 4+6) + `GET /cycles` picker (AP 15); dashboard with a real design pass, browser-verified at 1440×900 (fits, NFR-7.1) and 390×844 (FR-5.4). Cycles are addressed by `current`-or-ISO-date, not raw cycle IDs (architecture §2.5 note; no ADR). [B-6] closed — infra pinned to compatible-minor, and the drift it predicted was real (local venv 2.261.0 vs the file's own 2.262.2 floor); no template drift after upgrading. Architecture → v1.6. 216 backend + 19 frontend tests. Live exit criteria open until the pipeline deploys on merge |
 | 1.2 | 2026-08-07 | Slice 6 🔨 started. Dev-data survey at slice start found all real data sits in *past* cycles (59 June + 94 July, uncategorized) and dev's cadence is a stray biweekly from a Slice-3 smoke test → the current cycle is empty, making the FR-5.3 cycle picker load-bearing for verification. Four ⚠ decisions resolved with the owner: [B-7] recategorize = uncategorized-only with an `includeCategorized` opt-in; dev cadence reverted to monthly; a real design pass for the dashboard only ([B-3] still deferred); no ADR for the new route (architecture §2.5 route table updated instead). [B-6] (pin `infra/requirements.txt`) folded in — this is the next infra-touching slice. Exit criteria extended to cover budget editing, NFR-2.1 and NFR-7.1 |

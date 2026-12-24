@@ -223,7 +223,7 @@ export async function pollImport(
 }
 
 // Owner-facing account label guessed from a bank export's filename (ADR-013 pre-fill; the
-// owner confirms/edits it before uploading). "Chase5980_Activity_20260719.csv" → "Chase …5980".
+// owner confirms/edits it before uploading). "Chase1234_Activity_20260719.csv" → "Chase …1234".
 export function accountLabelFromFilename(filename: string): string {
   const base = filename.replace(/\.[^.]+$/, "");
   const m = base.match(/^([A-Za-z][A-Za-z ]*?)[ _-]*(\d{3,4})(?!\d)/);

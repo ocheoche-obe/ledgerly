@@ -65,14 +65,14 @@ describe("makeApi", () => {
     const fetchMock = mockFetch(201, { importId: "01J", uploadUrl: "https://s3/put" });
     const api = makeApi("https://api.test", "tok");
 
-    await api.createImport("Chase5980.csv", "Chase …5980");
+    await api.createImport("Chase1234.csv", "Chase …1234");
 
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe("https://api.test/imports");
     expect(init.method).toBe("POST");
     expect(JSON.parse(init.body)).toEqual({
-      filename: "Chase5980.csv",
-      accountLabel: "Chase …5980",
+      filename: "Chase1234.csv",
+      accountLabel: "Chase …1234",
     });
   });
 
@@ -111,11 +111,11 @@ describe("makeApi", () => {
 
 describe("accountLabelFromFilename", () => {
   it("extracts bank + last-4 from a Chase export name", () => {
-    expect(accountLabelFromFilename("Chase5980_Activity_20260719.csv")).toBe("Chase …5980");
+    expect(accountLabelFromFilename("Chase1234_Activity_20260719.csv")).toBe("Chase …1234");
   });
 
   it("handles a (1) suffix and keeps the last-4", () => {
-    expect(accountLabelFromFilename("Chase5980_Activity_20260719 (1).csv")).toBe("Chase …5980");
+    expect(accountLabelFromFilename("Chase1234_Activity_20260719 (1).csv")).toBe("Chase …1234");
   });
 
   it("falls back to a cleaned base name when no number is present", () => {
@@ -125,8 +125,8 @@ describe("accountLabelFromFilename", () => {
 
 describe("formatCents", () => {
   it("formats debits and credits with sign and thousands", () => {
-    expect(formatCents(-675)).toBe("-$6.75");
-    expect(formatCents(74400)).toBe("$744.00");
+    expect(formatCents(-425)).toBe("-$4.25");
+    expect(formatCents(80000)).toBe("$800.00");
     expect(formatCents(-123456)).toBe("-$1,234.56");
     expect(formatCents(0)).toBe("$0.00");
   });

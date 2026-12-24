@@ -78,7 +78,7 @@ class _Env:
     def seed_txn(self, txn_id, *, date, merchant, status="uncategorized", raw=None):
         item = {
             "type": "TXN", "txnId": txn_id, "date": date, "amountCents": -1000,
-            "direction": "debit", "balanceCents": 5000, "accountId": "chase-5980",
+            "direction": "debit", "balanceCents": 5000, "accountId": "chase-1234",
             "descriptionRaw": merchant.upper(), "merchantNormalized": merchant,
             "categoryId": None, "categoryStatus": status, "needsReview": False,
             "importId": "01IMP",
