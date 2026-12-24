@@ -67,8 +67,9 @@ The import screen's **Account** field is free text, pre-filled from the filename
 the app to define/manage accounts — it's just this one editable box.
 
 **Why it matters:** because `accountId` is a key component, editing the field *inconsistently*
-silently corrupts dedupe. Editing the descriptive part is safe (`Chase …1234` / `Chase 1234` /
-`Chase Checking 1234` all normalize to `chase-1234`), but **dropping the account number**
+silently corrupts dedupe. Changing only punctuation, spacing or case is safe (`Chase …1234` /
+`chase 1234` both normalize to `chase-1234`), but adding a word (`Chase Checking 1234` →
+`chase-checking-1234`) or **dropping the account number**
 (→ `Chase` → `chase`) creates a *different* account: prior transactions no longer dedupe (they
 re-import as new) and history splits across two `accountId`s. ADR-013 anticipated exactly this
 ("owner responsibility… promoting `accountLabel` to a first-class Account entity with a picker

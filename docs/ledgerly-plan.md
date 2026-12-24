@@ -442,6 +442,8 @@ slice roadmap below (slices 1–8, owner-approved 2026-07-13). Next: Slice 1 via
   | AMAZON MKTPL | Shopping | 0.85 |
   | WALGREENS | Health | 0.80 |
 
+  (Merchant names are generic examples; the confidences are as measured.)
+
   The model is *least* confident exactly where a human would be: Amazon (sells everything) and
   Walgreens (Health vs Shopping). That is early evidence the 0.8 threshold is in a sensible
   region — though 8 hand-made rows is a smoke test, not the eval baseline ([B-8] still stands).
