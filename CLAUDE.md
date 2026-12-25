@@ -44,14 +44,16 @@ Work runs as a cycle: requirements, architecture, implementation, testing, deplo
 ## Commands
 
 ```bash
-ruff check backend infra                           # lint, from the repo root
-cd backend && python -m pytest                     # moto-backed, no AWS needed
-cd frontend && npm ci && npm run build && npm test # build includes the typecheck
-cd infra && cdk synth --all && python check_plaid_environments.py && python -m pytest -q tests
+# from the repo root, with the venv for that tree active
+ruff check backend infra
+(cd backend && python3 -m pytest)                      # moto-backed, no AWS needed
+(cd frontend && npm ci && npm run build && npm test)   # build includes the typecheck
+(cd infra && cdk synth --all && python3 check_plaid_environments.py && python3 -m pytest -q tests)
 ```
 
 CI runs all of these on every PR. Local venvs drift below their manifests ([B-9]), so re-run
-`pip install -r` before trusting a green local result. `npm run dev` serves
+`pip install -r` on `backend/requirements-dev.txt` and `infra/requirements.txt` before trusting a
+green local result. `npm run dev` serves
 `http://localhost:5173`, but the SPA's `/config.json` exists only in the deployed bucket, so it has
 no backend unless you point it at the dev stack's config.
 
@@ -163,9 +165,10 @@ _Binding._
   enqueued. The categorizer skips anything not `uncategorized` (that keeps redelivery free), so a
   filter at enqueue would be undone silently.
 - **Clearing a budget deletes the item.** "No target" is the item's absence, not a zero.
-- **Bedrock:** this account can invoke Haiku 4.5, Sonnet 4.5 and Sonnet 4.6, and is denied Opus
-  4.7, Opus 4.8 and Sonnet 5. The availability API reports the denied models as available, so **only
-  an invocation proves access** (ADR-008 amendment). Model IDs are inference profiles (`us.…`).
+- **Bedrock:** the categorizer runs Claude Sonnet 4.6. This account can invoke Haiku 4.5, Sonnet
+  4.5 and Sonnet 4.6, and is denied Opus 4.7, Opus 4.8 and Sonnet 5. The availability API reports
+  the denied models as available, so **only an invocation proves access** (ADR-008 amendment).
+  Model IDs are inference profiles (`us.…`).
 - **The 0.8 confidence threshold is inclusive and unvalidated** ([B-8]): exactly 0.80 auto-files.
   Settle both when Slice 7 sizes the review queue.
 - **Plaid environments:** `dev` is Sandbox and `prod` is Production on the free trial (ADR-016).

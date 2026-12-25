@@ -1,8 +1,8 @@
 # Ledgerly — Architecture Document
 
-**Version:** 1.11
+**Version:** 1.12
 **Status:** Approved (owner review 2026-07-13; rendered diagram added per review feedback)
-**Last updated:** 2026-11-26
+**Last updated:** 2026-12-25
 
 > Owns **HOW** (system design) and **WHERE** (§0.1 deployment target & environment). Every
 > significant choice recorded here has a matching ADR in `ledgerly-adl.md`
@@ -16,7 +16,7 @@ Ledgerly is a small, fully serverless web application with one important asymmet
 **write path is a pipeline** and the **read path is a dashboard**. Bank-export CSVs are
 uploaded to S3, parsed and idempotently persisted to DynamoDB by a Lambda, and then
 categorized *asynchronously* — an SQS queue feeds a categorizer Lambda that first applies
-owner-taught merchant rules and only then calls Claude (Opus 4.8 via Amazon Bedrock) with
+owner-taught merchant rules and only then calls Claude (Sonnet 4.6 via Amazon Bedrock) with
 structured output. The dashboard reads are two DynamoDB queries per budget cycle (budgets +
 date-ranged transactions) aggregated in a Lambda.
 
@@ -46,7 +46,7 @@ API keys and per-connection access tokens, both in Secrets Manager.
   | IaC / deploy | AWS CDK (Python) → CloudFormation | ADR-004 |
   | Data | DynamoDB single table, on-demand | ADR-005 |
   | Identity | Amazon Cognito User Pool + API Gateway JWT authorizer | ADR-006/007 |
-  | AI | Claude Opus 4.8 via Amazon Bedrock | ADR-008 |
+  | AI | Claude Sonnet 4.6 via Amazon Bedrock | ADR-008 (amended 2026-08-03) |
   | Async | SQS + DLQ | ADR-009 |
   | API front door | API Gateway **HTTP API** (cheaper/simpler than REST API; JWT authorizer built in) | §1.2 |
 - **Runtime environments:** one AWS account, two CDK-parameterized stages — `dev` (working
@@ -119,7 +119,7 @@ diagram above is authoritative if they ever disagree):
                        │                                               ▼                                │
                        │                                    ┌───────────────────────┐                   │
                        │                                    │  Amazon Bedrock       │                   │
-                       │                                    │  Claude Opus 4.8      │                   │
+                       │                                    │  Claude Sonnet 4.6    │                   │
                        │                                    └───────────────────────┘                   │
                        │                                                                                 │
                        │   CloudWatch (logs · metrics · alarms)      AWS Budgets (billing alarm < $10)   │
@@ -304,8 +304,8 @@ escape hatch is recorded in §1.3.
 | — | `Query begins_with(sk,'PLAIDITEM#')` — connections for the panel | `GET /plaid/items` |
 | — | `/item/remove` at Plaid, delete the token, then `DeleteItem PLAIDITEM#…` (rows kept) | `DELETE /plaid/items/{itemId}` |
 
-The five `/plaid/*` routes exist **only in `dev`** (`prod` synthesizes without them; CI
-asserts it). Paths confirmed by the owner 2026-11-16.
+The five `/plaid/*` routes exist on **both stages** (ADR-016): `dev` talks to Plaid Sandbox and
+`prod` to Plaid Production, and CI asserts each stage reaches only its own environment. Paths confirmed by the owner 2026-11-16.
 
 All handlers derive `<sub>` exclusively from the JWT claims that API Gateway's authorizer
 verified (FR-1.3); no route accepts a user identifier in the payload.
@@ -406,7 +406,7 @@ SQS ──batch──► Categorizer λ
                  │ for each txn:
                  │   RULE#<merchant> hit? ──yes──► apply category, confidence=1.0, status=auto
                  │                    no
-                 │   └─► batch remainder → Bedrock (Claude Opus 4.8)
+                 │   └─► batch remainder → Bedrock (Claude Sonnet 4.6)
                  │        prompt: category list + few-shot recent corrections + txn batch
                  │        structured output: [{txnId, categoryId|null, confidence}]
                  │ per result: UpdateItem TXN
@@ -633,3 +633,4 @@ resolves it.)*
 | 1.9 | 2026-11-26 | Slice 10 (ADR-016, Proposed): prod on Plaid Production, dev stays on Sandbox; OAuth return at `/oauth/plaid`; `LOCK#plaid-access-tokens` lease item outside every user partition; MFA required; CloudFront CSP + security headers. Diagram re-rendered (Plaid label). |
 | 1.10 | 2026-11-26 | Slice 10 (ADR-017, Proposed): category items gain `kind` (`spend` default, `transfer` for the system Transfers category, id `transfers`); the categorizer files Plaid-labelled own-account moves there before rules and the model; the cycle summary leaves transfers out and reports `totals.transferCount`. No system-shape change, so no diagram re-render. |
 | 1.11 | 2026-12-14 | §2.4: starter categories key as `CAT#starter-<slug>` (fixed IDs, conditional puts) so overlapping first-load seeds write one set ([B-14]). No system-shape change. |
+| 1.12 | 2026-12-25 | Corrections only: the categorizer model reads Sonnet 4.6 throughout (ADR-008 as amended), and §2.5 says the `/plaid/*` routes are on both stages (ADR-016). No design change. |
