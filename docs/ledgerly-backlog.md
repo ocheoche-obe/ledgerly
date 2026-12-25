@@ -1,7 +1,7 @@
 # Ledgerly — Build-Time Backlog
 
 **Status:** Living document — append as things are noticed; triage as slices are planned
-**Version:** 1.0
+**Version:** 1.1
 **Created:** 2026-07-21
 
 ---
@@ -51,6 +51,8 @@ When an item is promoted or dropped, mark it Done/Dropped here with a pointer, d
 | B-7 | No backfill path — the 153 already-imported transactions can never be categorized | Slice 5 live test | correctness / UX | ✅ | **Built in Slice 6** (2026-08-07) — `POST /transactions/recategorize`; ⚠ closes fully once run live |
 | B-8 | Eval baseline deferred by owner until the app is more fully built | Slice 5 live test | process / quality | 🔎 | revisit after Slice 7 |
 | B-9 | Local venvs drift *below* their manifests' own floors — local gates are weaker than CI | Slice 6 | process / tooling | 🆕 | a `make check` / bootstrap script, or a CI-parity note |
+| B-10 | No way to deploy a PR branch to dev except from the owner's laptop | Slice 9 | CI/CD / process | 🆕 | a small cleanup PR (dispatchable dev deploy) |
+| B-11 | Slice 9 review findings deliberately deferred | Slice 9 wrap | robustness / tech-debt | 🆕 | the Plaid webhooks slice, or Slice 7 where noted; the token race and transfers rows were fixed in Slice 10 |
 | B-12 | Sign-in's second factor is an authenticator-app code only; offer email codes too | Slice 10 | UX / access | 🆕 | before anyone besides the owner gets an account |
 | B-13 | The site's CSP lets the browser talk to any S3 bucket, not just the upload bucket | Slice 10 review | security hardening | 🆕 | a slice that already touches the upload bucket |
 | B-14 | Starter categories could be seeded twice, so prod showed duplicates | Slice 10 live use | correctness / data-integrity | 🔎 | **Cause fixed 2026-12-14** (fixed starter IDs); the duplicates already on prod stay until the owner runs the cleanup |
@@ -464,6 +466,7 @@ prod is the owner's call, after reading the dry run.
 
 | Version | Date | Change |
 |---|---|---|
+| 1.1 | 2026-12-25 | Index only: [B-10] and [B-11] had entries but no index rows. |
 | 1.0 | 2026-12-14 | [B-14] added, cause fixed: duplicate starter categories from overlapping first-load seeds; cleanup script for existing duplicates. |
 | 0.9 | 2026-12-02 | [B-13] added: the CSP's S3 `connect-src` is any bucket, not just the upload bucket; deferred because naming the bucket needs a fixed bucket name (CloudFormation cycle otherwise). Header version caught up from 0.7. |
 | 0.8 | 2026-12-01 | [B-12] added (Slice 10): email codes as a second sign-in factor before friends get accounts; SMS ruled out. |

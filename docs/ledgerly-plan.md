@@ -1,7 +1,7 @@
 # Ledgerly — Implementation Plan & Roadmap
 
 **Status:** Living document — the authoritative "what order, what's done, what's next"
-**Version:** 1.7
+**Version:** 1.8
 **Created:** 2026-07-12
 
 ---
@@ -79,7 +79,7 @@ whose findings loop back into new requirements, ADRs, or slices here.
 | 3 | Categories, settings & budget-cycle engine | FR-4.1/4.2/4.4 | ✅ deployed (2026-07-19) | [#21](https://github.com/ocheoche-obe/ledgerly/pull/21) |
 | 4 | CSV import end-to-end | FR-2.1–2.5 | ✅ deployed (2026-07-21) | [#23](https://github.com/ocheoche-obe/ledgerly/pull/23) |
 | 5 | AI categorization pipeline + eval harness | FR-3.1–3.3, 3.5 | ✅ complete (2026-08-03) — deployed 2026-07-21, broken on arrival (Opus 4.8 not invocable on this account), model → Sonnet 4.6, verified live 8/8 in ~24s. Eval baseline deferred ([B-8]) | [#25](https://github.com/ocheoche-obe/ledgerly/pull/25), [#41](https://github.com/ocheoche-obe/ledgerly/pull/41) |
-| 6 | Budgets & at-a-glance dashboard | FR-4.3/4.5, FR-5.1–5.4 | 🔨 started 2026-08-07 — **includes [B-7]** (recategorize endpoint) as its first task, owner-approved 2026-08-03 | — |
+| 6 | Budgets & at-a-glance dashboard | FR-4.3/4.5, FR-5.1–5.4 | 🔨 merged; its live exit criteria are still unchecked. Started 2026-08-07 — **includes [B-7]** (recategorize endpoint) as its first task, owner-approved 2026-08-03 | [#44](https://github.com/ocheoche-obe/ledgerly/pull/44) |
 | 7 | Review queue, corrections & transaction management | FR-3.4, FR-6.1–6.3 | ⬜ | — |
 | 8 | v1 hardening + first real cycle | NFR-7.x, success criteria | ⬜ | — |
 | 9 | **Plaid Sandbox ingest** — runs next, *before* Slice 7 (owner reorder, 2026-11-14) | FR-2.3, NFR-4.3/4.5 | ✅ complete (2026-11-16) — verified live on dev through the real UI; Plaid acceptance PASS; ADR-014 + ADR-015 | [#61](https://github.com/ocheoche-obe/ledgerly/pull/61), [#62](https://github.com/ocheoche-obe/ledgerly/pull/62) |
@@ -220,7 +220,7 @@ slice roadmap below (slices 1–8, owner-approved 2026-07-13). Next: Slice 1 via
     `main` is unprotected — owner's call whether to protect it) → parking lot / owner
     decision.
 
-### Slice 3 — Categories, settings & budget-cycle engine ⬜
+### Slice 3 — Categories, settings & budget-cycle engine ✅
 
 - **Goal:** the owner can manage categories and set the budget-cycle cadence; the cycle
   math that everything downstream keys on exists and is thoroughly unit-tested.
@@ -270,7 +270,7 @@ slice roadmap below (slices 1–8, owner-approved 2026-07-13). Next: Slice 1 via
   - **Tests:** 69 backend (cycle engine 20, categories/ids 15, adapter + handler integration
     via moto) + 5 frontend (api client + smoke). ruff clean; `/security-review` no findings.
 
-### Slice 4 — CSV import end-to-end ⬜ ⚠
+### Slice 4 — CSV import end-to-end ✅
 
 - **Goal:** the interview's slice-1 candidate, on real rails: upload a bank CSV, see
   transactions land in the deployed app with an import report.
@@ -482,7 +482,7 @@ slice roadmap below (slices 1–8, owner-approved 2026-07-13). Next: Slice 1 via
     to be tuned against the eval baseline. **Owner input still needed:** a labeled sample of real
     (anonymized-enough) transactions to draft → confirm → score for the baseline number.
 
-### Slice 6 — Budgets & at-a-glance dashboard ⬜
+### Slice 6 — Budgets & at-a-glance dashboard 🔨 (merged, live exit criteria open)
 
 - **Goal:** the product's reason to exist: budget vs. actual per category for any cycle,
   in one glance.
@@ -642,9 +642,9 @@ The dev table holds **153 uncategorized real transactions** (one checking accoun
   - SPA auth-token storage — move off `localStorage` (XSS-exfiltration risk for the 30-day
     refresh token); evaluate in-memory + silent renew or a token-handler pattern. May
     warrant an ADR when the approach is chosen.
-  - CloudFront **security response headers** — add a `ResponseHeadersPolicy` (CSP tuned to
-    the Cognito domain + API origin, HSTS, `X-Frame-Options: DENY`, `X-Content-Type-Options`).
-  - **Require MFA** on the Cognito pool (currently `OPTIONAL`; TOTP already enabled).
+  - ☑ *(done in Slice 10, ADR-016)* CloudFront **security response headers** — add a
+    `ResponseHeadersPolicy` (CSP tuned to the Cognito domain + API origin, HSTS, `X-Frame-Options: DENY`, `X-Content-Type-Options`).
+  - ☑ *(done in Slice 10, ADR-016)* **Require MFA** on the Cognito pool (was `OPTIONAL`).
 - **Scope out:** anything that looks like a new feature → parking lot.
 - **⚠ Open decisions:** whether a custom domain is wanted for daily use.
 - **Exit criteria:** ☐ owner completes a real cycle ritual on prod ☐ evaluation doc
@@ -714,9 +714,8 @@ The dev table holds **153 uncategorized real transactions** (one checking accoun
 > **`ledgerly-backlog.md`** and get triaged from there into a slice, into this parking lot, or
 > dropped. The two don't overlap: features here, loose observations there.
 
-- **Plaid live bank connection** — top deferred item; sandbox first. Trigger: v1 monthly
-  ritual proven (success criterion 1) and owner appetite to revise the cost ceiling
-  (ADR required per NFR-1.1). Architecture seam ready: second ingest source behind FR-2.3.
+- ~~**Plaid live bank connection**~~ — promoted: Sandbox in Slice 9 (ADR-014), Production on the
+  free trial in Slice 10 (ADR-016). Plaid webhooks, which would replace "Sync now", are still open.
 - **Month-over-month trends** — cheapest promotion; mostly queries + dashboard work once
   months of data exist. Trigger: 2–3 months of real data in the system. Note: first new
   event subscriber → introduces EventBridge per ADR-009's recorded trigger.
@@ -750,3 +749,4 @@ The dev table holds **153 uncategorized real transactions** (one checking accoun
 | 1.5 | 2026-11-26 | Slice 10 🔨 started: Plaid Production on prod on the free trial (ADR-016, Proposed): per-stage Plaid environment check, OAuth return page, 730 days of history, MFA required, CSP, [B-11] token race fixed. Transfer category follows in its own PR. |
 | 1.6 | 2026-11-26 | Slice 10: Transfer category from Plaid's own `personal_finance_category` label (ADR-017, Proposed); transfers left out of the dashboard. |
 | 1.7 | 2026-12-02 | Slice 10 live on prod: #67 merged and deployed (ADR-016/017 Accepted 2026-12-01), owner signed in with TOTP and linked their checking through Plaid Production. Wrap-up PR fixes two review nits (new categories listed after Transfers; a bank return lost when the sign-in had lapsed) and logs [B-13]. |
+| 1.8 | 2026-12-25 | Doc fixes only, no scope change: Slice 3, 4 and 6 headings match the status board, Slice 6 links #44, Slice 8 marks the two security items Slice 10 finished, and the parking lot shows Plaid as promoted. |

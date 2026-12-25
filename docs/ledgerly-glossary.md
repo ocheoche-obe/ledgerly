@@ -1,7 +1,7 @@
 # Ledgerly — Running Glossary
 
 **Status:** Living document — grows as the project does
-**Last updated:** 2026-07-13
+**Last updated:** 2026-12-25
 
 ---
 
@@ -118,10 +118,11 @@ if this is a learning vehicle, writing the definition *is* the learning.
 - **Check-in ritual** — the product's core loop, once per budget cycle: import
   transactions → triage the review queue → read the dashboard. Success criterion 1
   requires three consecutive real months of it (≈3 monthly or ~6 two-week cycles).
-- **Ingest source** — a pluggable origin of transactions. v1 has one (CSV upload); a live
-  bank connection (Plaid) is the planned second (FR-2.3).
-- **Plaid** — a third-party bank-data aggregator; candidate provider for live transaction
-  sync (deferred). Free sandbox with fake banks; paid per connected account in production.
+- **Ingest source** — a pluggable origin of transactions. There are two: CSV upload
+  and a live bank connection through Plaid (FR-2.3, ADR-014).
+- **Plaid** — a third-party bank-data aggregator, Ledgerly's live transaction source. `dev` uses its
+  free Sandbox with fake banks; `prod` uses Production on the free trial, up to 10 connections
+  (ADR-016).
 - **Review queue** — the list of low-confidence categorizations awaiting quick
   confirm-or-correct triage (FR-3.3, FR-6.3).
 - **Uncategorized** — the built-in fallback bucket for transactions no category fits or
