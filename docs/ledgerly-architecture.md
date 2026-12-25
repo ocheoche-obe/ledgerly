@@ -1,6 +1,6 @@
 # Ledgerly — Architecture Document
 
-**Version:** 1.12
+**Version:** 1.13
 **Status:** Approved (owner review 2026-07-13; rendered diagram added per review feedback)
 **Last updated:** 2026-12-25
 
@@ -13,12 +13,13 @@
 ## 0. Overview
 
 Ledgerly is a small, fully serverless web application with one important asymmetry: the
-**write path is a pipeline** and the **read path is a dashboard**. Bank-export CSVs are
-uploaded to S3, parsed and idempotently persisted to DynamoDB by a Lambda, and then
-categorized *asynchronously* — an SQS queue feeds a categorizer Lambda that first applies
-owner-taught merchant rules and only then calls Claude (Sonnet 4.6 via Amazon Bedrock) with
-structured output. The dashboard reads are two DynamoDB queries per budget cycle (budgets +
-date-ranged transactions) aggregated in a Lambda.
+**write path is a pipeline** and the **read path is a dashboard**. Transactions arrive
+from Plaid or as bank-export CSVs uploaded to S3, are idempotently persisted to DynamoDB by a
+Lambda, and are then categorized *asynchronously* — an SQS queue feeds a categorizer Lambda that
+first sets aside transfers Plaid has labelled (ADR-017), then applies owner-taught merchant rules,
+and only then calls Claude (Sonnet 4.6 via Amazon Bedrock) with structured output. The dashboard
+reads are two DynamoDB queries per budget cycle (budgets + date-ranged transactions) aggregated in
+a Lambda.
 
 The single most important architectural idea: **everything is keyed by user and budget
 cycle.** Every item lives under a `USER#<sub>` partition (multi-tenant-ready from day one),
@@ -150,8 +151,8 @@ diagram above is authoritative if they ever disagree):
   `/transactions/sync` and writes ordinary `TXN#` rows plus categorization jobs — everything
   downstream is unchanged. Two downstream additions only: pending rows are flagged and shown,
   and rows from **loan accounts** are left out of the dashboard figures (ADR-015).
-- **AI** — `Categorizer` interface → merchant rules → Claude Sonnet 4.6 on Bedrock with
-  structured output (ADR-008). IAM-authenticated; no secrets.
+- **AI** — Plaid-labelled transfers (ADR-017) → merchant rules → the `Categorizer` interface,
+  Claude Sonnet 4.6 on Bedrock with structured output (ADR-008). IAM-authenticated; no secrets.
 - **Async** — SQS + DLQ between import and categorization (ADR-009). FR-3.5 holds by
   construction: transactions are durably persisted *before* any categorization is
   attempted, so the worst categorization failure leaves an `Uncategorized` transaction,
@@ -305,7 +306,8 @@ escape hatch is recorded in §1.3.
 | — | `/item/remove` at Plaid, delete the token, then `DeleteItem PLAIDITEM#…` (rows kept) | `DELETE /plaid/items/{itemId}` |
 
 The five `/plaid/*` routes exist on **both stages** (ADR-016): `dev` talks to Plaid Sandbox and
-`prod` to Plaid Production, and CI asserts each stage reaches only its own environment. Paths confirmed by the owner 2026-11-16.
+`prod` to Plaid Production, and CI asserts each stage reaches only its own environment. Paths
+confirmed by the owner 2026-11-16.
 
 All handlers derive `<sub>` exclusively from the JWT claims that API Gateway's authorizer
 verified (FR-1.3); no route accepts a user identifier in the payload.
@@ -404,10 +406,13 @@ makes whole-file re-uploads no-ops (FR-2.2).
 SQS ──batch──► Categorizer λ
                  │ load categories + PROFILE (cached per invocation)
                  │ for each txn:
+                 │   Plaid says own-account move? ──yes──► file under Transfers, no model call
+                 │                    no                   (ADR-017; skipped if archived)
                  │   RULE#<merchant> hit? ──yes──► apply category, confidence=1.0, status=auto
                  │                    no
                  │   └─► batch remainder → Bedrock (Claude Sonnet 4.6)
-                 │        prompt: category list + few-shot recent corrections + txn batch
+                 │        prompt: category list (never Transfers) + txn batch
+                 │                (+ few-shot recent corrections from Slice 7)
                  │        structured output: [{txnId, categoryId|null, confidence}]
                  │ per result: UpdateItem TXN
                  │   confidence ≥ threshold → categoryStatus=auto
@@ -446,6 +451,9 @@ arithmetic the owner trusts is unit-testable):
 - A **synthetic Uncategorized row** carries transactions with no category. Without it, money the
   pipeline hasn't filed would vanish from the one screen whose job is "where did my money go",
   and the totals would stop reconciling against the bank statement.
+- **Transfers and loan rows are left out of every figure.** Rows filed under a `kind: transfer`
+  category (ADR-017) are counted in `totals.transferCount`, and rows on loan accounts (ADR-015) in
+  `totals.excludedCount`, so the screen can say how many were set aside.
 - `remainingCents` counts **only budgeted categories**: spend in a category with no budget is not
   over-spend against a plan that was never made.
 - The transaction read is single-page ([B-2]); at the cap the response sets `totals.truncated` so
@@ -510,8 +518,8 @@ Browser → Cognito Hosted UI (Authorization Code + PKCE) → redirect with code
   *names* in their environment, never values. The sync worker can read both and write
   neither. No value is logged, returned to the browser, or stored in DynamoDB.
 - Configuration (table name, queue URL, model ID, confidence threshold) flows as Lambda
-  environment variables set by CDK. Any new secret goes
-  in Secrets Manager per NFR-4.3/4.5 — recorded here as the standing rule.
+  environment variables set by CDK. Any new secret goes in Secrets Manager per NFR-4.3/4.5 —
+  recorded here as the standing rule.
 
 ### 4.4 Encryption
 
@@ -634,3 +642,4 @@ resolves it.)*
 | 1.10 | 2026-11-26 | Slice 10 (ADR-017, Proposed): category items gain `kind` (`spend` default, `transfer` for the system Transfers category, id `transfers`); the categorizer files Plaid-labelled own-account moves there before rules and the model; the cycle summary leaves transfers out and reports `totals.transferCount`. No system-shape change, so no diagram re-render. |
 | 1.11 | 2026-12-14 | §2.4: starter categories key as `CAT#starter-<slug>` (fixed IDs, conditional puts) so overlapping first-load seeds write one set ([B-14]). No system-shape change. |
 | 1.12 | 2026-12-25 | Corrections only: the categorizer model reads Sonnet 4.6 throughout (ADR-008 as amended), and §0, §1.3 and §2.5 reflect Plaid on both stages (ADR-016) and the shipped Transfers category (ADR-017). No design change. |
+| 1.13 | 2026-12-25 | Corrections only: §0, §1.2, §3.2 and §3.3 show the Transfers step and what the dashboard leaves out (ADR-015/017, built in Slices 9 and 10), and §0 names Plaid as a source. No design change. |
