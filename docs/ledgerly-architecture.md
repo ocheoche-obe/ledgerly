@@ -29,7 +29,7 @@ key-range query, not a scan or a join.
 Major moving parts: a React SPA (S3 + CloudFront) → Cognito (auth) → API Gateway HTTP API
 (JWT authorizer) → Python Lambdas → DynamoDB single table, plus the S3-triggered import
 Lambda, the SQS-fed categorizer Lambda, and Bedrock. Bedrock, DynamoDB, S3, and SQS are all
-reached with IAM roles. The **only runtime secrets** are Plaid's (ADR-014, `dev` stage only):
+reached with IAM roles. The **only runtime secrets** are Plaid's (ADR-014; both stages, ADR-016):
 API keys and per-connection access tokens, both in Secrets Manager.
 
 ### 0.1 Deployment target & environment — the WHERE
@@ -162,9 +162,9 @@ diagram above is authoritative if they ever disagree):
 | Not built | Trigger to add |
 |---|---|
 | EventBridge event bus | First second subscriber (alerts, trends, recurring detection) — ADR-009 records this |
-| Plaid **Production** (real banks) | ADR required (cost ceiling NFR-1.1, OAuth redirect + Plaid Production prerequisites, CSV/Plaid cross-source dedupe). Sandbox ingest exists in `dev` since Slice 9 (ADR-014) |
+| A paid Plaid plan | More than the free trial's 10 connections, or the trial ending; needs an ADR and a revised NFR-1.1 (ADR-016) |
+| CSV/Plaid cross-source dedupe | An account with overlapping CSV and Plaid dates; until then, don't CSV-import dates Plaid already covers on prod (ADR-016) |
 | Plaid webhooks (`SYNC_UPDATES_AVAILABLE`) | Replaces the owner-accepted manual "Sync now" stopgap; needs a public receiver with JWT verification |
-| Transfer category (card payments, savings moves are not spend) | Slice 7 — owner-deferred 2026-11-15 (ADR-015) |
 | Custom domain / Route53 | Owner wants a memorable URL; CloudFront default domain is fine to start |
 | Pre-aggregated cycle summary items | Dashboard aggregation in Lambda exceeds ~2s (NFR-2.1) — not plausible at hundreds of tx/cycle |
 | Caching layer (DAX / CloudFront API caching) | Measured latency problem, none expected |
@@ -633,4 +633,4 @@ resolves it.)*
 | 1.9 | 2026-11-26 | Slice 10 (ADR-016, Proposed): prod on Plaid Production, dev stays on Sandbox; OAuth return at `/oauth/plaid`; `LOCK#plaid-access-tokens` lease item outside every user partition; MFA required; CloudFront CSP + security headers. Diagram re-rendered (Plaid label). |
 | 1.10 | 2026-11-26 | Slice 10 (ADR-017, Proposed): category items gain `kind` (`spend` default, `transfer` for the system Transfers category, id `transfers`); the categorizer files Plaid-labelled own-account moves there before rules and the model; the cycle summary leaves transfers out and reports `totals.transferCount`. No system-shape change, so no diagram re-render. |
 | 1.11 | 2026-12-14 | §2.4: starter categories key as `CAT#starter-<slug>` (fixed IDs, conditional puts) so overlapping first-load seeds write one set ([B-14]). No system-shape change. |
-| 1.12 | 2026-12-25 | Corrections only: the categorizer model reads Sonnet 4.6 throughout (ADR-008 as amended), and §2.5 says the `/plaid/*` routes are on both stages (ADR-016). No design change. |
+| 1.12 | 2026-12-25 | Corrections only: the categorizer model reads Sonnet 4.6 throughout (ADR-008 as amended), and §0, §1.3 and §2.5 reflect Plaid on both stages (ADR-016) and the shipped Transfers category (ADR-017). No design change. |

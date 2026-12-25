@@ -44,7 +44,7 @@ Work runs as a cycle: requirements, architecture, implementation, testing, deplo
 ## Commands
 
 ```bash
-# from the repo root, with the venv for that tree active
+# from the repo root; the first two use the backend venv, the last the infra venv
 ruff check backend infra
 (cd backend && python3 -m pytest)                      # moto-backed, no AWS needed
 (cd frontend && npm ci && npm run build && npm test)   # build includes the typecheck
@@ -53,9 +53,10 @@ ruff check backend infra
 
 CI runs all of these on every PR. Local venvs drift below their manifests ([B-9]), so re-run
 `pip install -r` on `backend/requirements-dev.txt` and `infra/requirements.txt` before trusting a
-green local result. `npm run dev` serves
-`http://localhost:5173`, but the SPA's `/config.json` exists only in the deployed bucket, so it has
-no backend unless you point it at the dev stack's config.
+green local result. The infra venv also needs pytest, which `checks.yml` installs separately.
+
+`npm run dev` serves `http://localhost:5173`, but the SPA's `/config.json` exists only in the
+deployed bucket, so it has no backend unless you point it at the dev stack's config.
 
 ## AWS account and profile
 
