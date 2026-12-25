@@ -510,8 +510,8 @@ Browser → Cognito Hosted UI (Authorization Code + PKCE) → redirect with code
   *names* in their environment, never values. The sync worker can read both and write
   neither. No value is logged, returned to the browser, or stored in DynamoDB.
 - Configuration (table name, queue URL, model ID, confidence threshold) flows as Lambda
-  environment variables set by CDK. If a secret ever appears (e.g. Plaid tokens later), it
-  goes in Secrets Manager per NFR-4.3/4.5 — recorded here as the standing rule.
+  environment variables set by CDK. Any new secret goes
+  in Secrets Manager per NFR-4.3/4.5 — recorded here as the standing rule.
 
 ### 4.4 Encryption
 

@@ -24,7 +24,8 @@ Work runs as a cycle: requirements, architecture, implementation, testing, deplo
 | `ledgerly-evaluation.md` | Metrics and retrospectives that seed the next cycle |
 | `ledgerly-glossary.md` | Terms, services, cross-cloud parallels |
 
-- `PLAID_PLAN.md` holds the Plaid integration's state, test steps and maintenance rules.
+- `PLAID_PLAN.md` holds the Plaid test steps and maintenance rules: read them before changing
+  Plaid code. Its status notes and purge runbook stop at Slice 9; the plan has the current status.
 - Frozen, leave untouched: `KICKOFF.md`, `docs/ledgerly-reference.md` (original scoping notes) and
   `docs/ledgerly-build-notes.md` (per-file notes and slice history moved out of this file).
 - **ADR before code.** If a decision isn't covered by the architecture doc, write it into the ADL
@@ -194,4 +195,5 @@ _A pointer only. The plan's status board and completion notes hold the detail._
   checking, since card spending shows nowhere until then, and a look at the prod dashboard.
 - **Slice 6** (budgets and dashboard) is merged, but its live exit criteria are still unchecked in
   the plan. Don't treat it as done until they are run.
+- **Last completed:** Slice 9 (Plaid Sandbox ingest).
 - **Next:** Slice 7 (review queue and corrections).
